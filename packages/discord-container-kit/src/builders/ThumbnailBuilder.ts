@@ -5,11 +5,12 @@ import { assertRequired, assertStringLength, assertUrl, Limits } from "../valida
 
 /**
  * Builder for Thumbnail components (Type 11).
- * Only valid as an accessory within a Section.
+ * Valid as an accessory within a `SectionBuilder`.
  */
 export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
   constructor(data?: Partial<ThumbnailPayload> | string) {
     if (typeof data === "string") {
+      assertUrl(data, "ThumbnailBuilder", "url");
       super({ type: ComponentKind.Thumbnail, media: { url: data } });
     } else {
       super({ type: ComponentKind.Thumbnail, ...data });
@@ -17,7 +18,7 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
   }
 
   /**
-   * Sets the media URL.
+   * Sets the media URL (`https://...` or `attachment://...`).
    */
   public setMediaUrl(url: string): this {
     assertUrl(url, "ThumbnailBuilder", "url");
@@ -25,7 +26,7 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
     return this;
   }
 
-  /** Alias for setMediaUrl */
+  /** Alias for `setMediaUrl` */
   public url(url: string): this {
     return this.setMediaUrl(url);
   }
@@ -34,12 +35,17 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
    * Sets the image description (alt text).
    */
   public setDescription(description: string): this {
-    assertStringLength(description, Limits.Media.MaxDescriptionLength, "ThumbnailBuilder", "description");
+    assertStringLength(
+      description,
+      Limits.Media.MaxDescriptionLength,
+      "ThumbnailBuilder",
+      "description"
+    );
     this.data.description = description;
     return this;
   }
 
-  /** Alias for setDescription */
+  /** Alias for `setDescription` */
   public description(description: string): this {
     return this.setDescription(description);
   }
@@ -52,7 +58,7 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
     return this;
   }
 
-  /** Alias for setSpoiler(true) */
+  /** Alias for `setSpoiler(true)` */
   public spoiler(spoiler: boolean = true): this {
     return this.setSpoiler(spoiler);
   }
@@ -64,20 +70,16 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
   public toJSON(): Readonly<ThumbnailPayload> {
     assertRequired(this.data.media?.url, "ThumbnailBuilder", "media.url");
 
-    const payload: any = {
+    const payload: ThumbnailPayload = {
       type: ComponentKind.Thumbnail,
       media: { url: this.data.media.url },
       spoiler: this.data.spoiler ?? false,
+      ...(this.data.description && this.data.description.length > 0
+        ? { description: this.data.description }
+        : {}),
+      ...(this.data.id !== undefined ? { id: this.data.id } : {}),
     };
 
-    if (this.data.description && this.data.description.length > 0) {
-      payload.description = this.data.description;
-    }
-
-    if (this.data.id !== undefined) {
-      payload.id = this.data.id;
-    }
-
-    return payload as Readonly<ThumbnailPayload>;
+    return payload;
   }
 }

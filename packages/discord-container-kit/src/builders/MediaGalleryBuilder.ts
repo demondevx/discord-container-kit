@@ -4,31 +4,64 @@ import { deepClone } from "../internal/clone.js";
 import { assertMaxItems, assertRequired, Limits } from "../validation/index.js";
 import { MediaGalleryItemBuilder } from "./MediaGalleryItemBuilder.js";
 
+export interface MediaGalleryItemShorthand {
+  url: string;
+  description?: string;
+  spoiler?: boolean;
+}
+
+export type MediaGalleryItemResolvable =
+  | MediaGalleryItemBuilder
+  | string
+  | MediaGalleryItemShorthand;
+
+function resolveGalleryItem(item: MediaGalleryItemResolvable): MediaGalleryItemBuilder {
+  if (item instanceof MediaGalleryItemBuilder) {
+    return item.clone();
+  }
+  if (typeof item === "string") {
+    return new MediaGalleryItemBuilder(item);
+  }
+  const builder = new MediaGalleryItemBuilder(item.url);
+  if (item.description !== undefined) builder.description(item.description);
+  if (item.spoiler !== undefined) builder.spoiler(item.spoiler);
+  return builder;
+}
+
 /**
  * Builder for Media Gallery components (Type 12).
+ * Displays 1 to 10 images or videos in a responsive Discord gallery grid.
+ *
+ * @example
+ * ```ts
+ * const gallery = new MediaGallery().add(
+ *   "https://example.com/banner1.png",
+ *   { url: "https://example.com/secret.png", description: "Preview", spoiler: true }
+ * );
+ * ```
  */
 export class MediaGalleryBuilder extends BaseBuilder<MediaGalleryPayload> {
   private items: MediaGalleryItemBuilder[] = [];
 
   constructor(data?: Partial<MediaGalleryPayload>) {
     super({ type: ComponentKind.MediaGallery, ...data });
-    
+
     if (data?.items) {
-      this.items = data.items.map(item => new MediaGalleryItemBuilder(item));
+      this.items = data.items.map((item) => new MediaGalleryItemBuilder(item));
     }
   }
 
   /**
-   * Adds items to the media gallery.
+   * Adds 1-10 items to the media gallery (accepts URL strings, `{ url, description, spoiler }`, or `MediaGalleryItemBuilder`).
    */
-  public addItems(...items: MediaGalleryItemBuilder[]): this {
-    this.items.push(...items);
+  public addItems(...items: MediaGalleryItemResolvable[]): this {
+    this.items.push(...items.map(resolveGalleryItem));
     assertMaxItems(this.items, Limits.MediaGallery.MaxItems, "MediaGalleryBuilder", "items");
     return this;
   }
 
-  /** Alias for addItems */
-  public add(...items: MediaGalleryItemBuilder[]): this {
+  /** Alias for `addItems` */
+  public add(...items: MediaGalleryItemResolvable[]): this {
     return this.addItems(...items);
   }
 
@@ -40,14 +73,14 @@ export class MediaGalleryBuilder extends BaseBuilder<MediaGalleryPayload> {
     return this;
   }
 
-  /** Alias for clearItems */
+  /** Alias for `clearItems` */
   public clear(): this {
     return this.clearItems();
   }
 
   public clone(): this {
     const cloned = new MediaGalleryBuilder(deepClone(this.data));
-    cloned.items = this.items.map(item => item.clone());
+    cloned.items = this.items.map((item) => item.clone());
     return cloned as this;
   }
 
@@ -57,7 +90,7 @@ export class MediaGalleryBuilder extends BaseBuilder<MediaGalleryPayload> {
 
     return {
       type: ComponentKind.MediaGallery,
-      items: this.items.map(item => item.toJSON()),
+      items: this.items.map((item) => item.toJSON()),
       ...(this.data.id !== undefined && { id: this.data.id }),
     };
   }

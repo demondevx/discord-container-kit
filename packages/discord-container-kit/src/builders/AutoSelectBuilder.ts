@@ -27,7 +27,12 @@ export abstract class AutoSelectBuilder<T extends AutoSelectPayload> extends Bas
   }
 
   public setPlaceholder(placeholder: string): this {
-    assertStringLength(placeholder, Limits.SelectMenu.MaxPlaceholderLength, this.constructor.name, "placeholder");
+    assertStringLength(
+      placeholder,
+      Limits.SelectMenu.MaxPlaceholderLength,
+      this.constructor.name,
+      "placeholder"
+    );
     this.data.placeholder = placeholder;
     return this;
   }
@@ -56,6 +61,16 @@ export abstract class AutoSelectBuilder<T extends AutoSelectPayload> extends Bas
     return this.setMaxValues(maxValues);
   }
 
+  /** Used when placing a Select Menu inside a Modal V2 `Label` component. */
+  public setRequired(required: boolean = true): this {
+    this.data.required = required;
+    return this;
+  }
+
+  public required(required: boolean = true): this {
+    return this.setRequired(required);
+  }
+
   public setDisabled(disabled: boolean): this {
     this.data.disabled = disabled;
     return this;
@@ -66,6 +81,7 @@ export abstract class AutoSelectBuilder<T extends AutoSelectPayload> extends Bas
   }
 
   public setDefaultValues(...values: SelectDefaultValue[]): this {
+    assertRange(values.length, 0, 25, this.constructor.name, "default_values");
     this._defaultValues = values;
     return this;
   }
@@ -86,6 +102,7 @@ export abstract class AutoSelectBuilder<T extends AutoSelectPayload> extends Bas
       ...(this.data.placeholder !== undefined && { placeholder: this.data.placeholder }),
       ...(this.data.min_values !== undefined && { min_values: this.data.min_values }),
       ...(this.data.max_values !== undefined && { max_values: this.data.max_values }),
+      ...(this.data.required !== undefined && { required: this.data.required }),
       ...(this.data.disabled !== undefined && { disabled: this.data.disabled }),
       ...(this._defaultValues.length > 0 && { default_values: deepClone(this._defaultValues) }),
       ...(this.data.id !== undefined && { id: this.data.id }),

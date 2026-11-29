@@ -6,8 +6,18 @@ import { deepClone } from "../internal/clone.js";
  * Builder for User Select components (Type 5).
  */
 export class UserSelectBuilder extends AutoSelectBuilder<AutoSelectPayload> {
-  constructor(data?: Partial<AutoSelectPayload>) {
-    super({ type: ComponentKind.UserSelect, ...data });
+  constructor(data?: Partial<AutoSelectPayload> | string) {
+    if (typeof data === "string") {
+      super({ type: ComponentKind.UserSelect });
+      this.setCustomId(data);
+    } else {
+      super({ type: ComponentKind.UserSelect, ...data });
+    }
+  }
+
+  /** Pre-selects specific user snowflake IDs. */
+  public defaultUsers(...userIds: string[]): this {
+    return this.setDefaultValues(...userIds.map((id) => ({ id, type: "user" as const })));
   }
 
   public clone(): this {

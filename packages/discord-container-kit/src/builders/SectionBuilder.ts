@@ -1,14 +1,25 @@
+import { emitDebug } from "../config/index.js";
 import { ComponentKind, SectionPayload } from "../types/index.js";
 import { BaseBuilder } from "./BaseBuilder.js";
 import { deepClone } from "../internal/clone.js";
-import { assertRequired, assertMaxItems, Limits } from "../validation/index.js";
+import { assertMaxItems, Limits } from "../validation/index.js";
 import { BuilderError, ErrorCode } from "../errors/index.js";
 import { TextDisplayBuilder } from "./TextDisplayBuilder.js";
 import { ThumbnailBuilder } from "./ThumbnailBuilder.js";
 import { ButtonBuilder } from "./ButtonBuilder.js";
 
+export type SectionTextResolvable = string | TextDisplayBuilder;
+
 /**
  * Builder for Section components (Type 9).
+ * Groups 1-3 `TextDisplay` blocks alongside an optional `Thumbnail` or `Button` accessory.
+ *
+ * @example
+ * ```ts
+ * const section = new Section()
+ *   .add("### User Profile", "Level 42 • Server Booster")
+ *   .thumbnail("https://cdn.discordapp.com/embed/avatars/0.png");
+ * ```
  */
 export class SectionBuilder extends BaseBuilder<SectionPayload> {
   private textDisplays: TextDisplayBuilder[] = [];
@@ -18,7 +29,7 @@ export class SectionBuilder extends BaseBuilder<SectionPayload> {
     super({ type: ComponentKind.Section, ...data });
 
     if (data?.components) {
-      this.textDisplays = data.components.map(c => new TextDisplayBuilder(c));
+      this.textDisplays = data.components.map((c) => new TextDisplayBuilder(c));
     }
 
     if (data?.accessory) {
@@ -30,13 +41,30 @@ export class SectionBuilder extends BaseBuilder<SectionPayload> {
     }
   }
 
-  public addTextDisplays(...displays: TextDisplayBuilder[]): this {
-    this.textDisplays.push(...displays.map(d => d.clone()));
-    assertMaxItems(this.textDisplays, Limits.Section.MaxTextDisplays, "SectionBuilder", "components (TextDisplays)");
+  /**
+   * Adds 1 to 3 text displays (accepts raw markdown strings or `TextDisplayBuilder` instances).
+   */
+  public addTextDisplays(...displays: SectionTextResolvable[]): this {
+    const resolved = displays.map((d) =>
+      typeof d === "string" ? new TextDisplayBuilder(d) : d.clone()
+    );
+    this.textDisplays.push(...resolved);
+    assertMaxItems(
+      this.textDisplays,
+      Limits.Section.MaxTextDisplays,
+      "SectionBuilder",
+      "components (TextDisplays)"
+    );
     return this;
   }
 
-  public add(...displays: TextDisplayBuilder[]): this {
+  /** Alias for `addTextDisplays` — accepts strings or `TextDisplayBuilder` instances. */
+  public add(...displays: SectionTextResolvable[]): this {
+    return this.addTextDisplays(...displays);
+  }
+
+  /** Alias for `addTextDisplays` */
+  public text(...displays: SectionTextResolvable[]): this {
     return this.addTextDisplays(...displays);
   }
 
@@ -51,13 +79,43 @@ export class SectionBuilder extends BaseBuilder<SectionPayload> {
     return this;
   }
 
-  public setAccessory(accessory: ThumbnailBuilder | ButtonBuilder): this {
-    this.accessoryBuilder = accessory.clone();
+  /**
+   * Attaches a `ThumbnailBuilder`, `ButtonBuilder`, or thumbnail image URL string as the section's right-side accessory.
+   */
+  public setAccessory(accessory: ThumbnailBuilder | ButtonBuilder | string): this {
+    if (typeof accessory === "string") {
+      this.accessoryBuilder = new ThumbnailBuilder(accessory);
+    } else {
+      this.accessoryBuilder = accessory.clone();
+    }
     return this;
   }
 
-  public accessory(accessory: ThumbnailBuilder | ButtonBuilder): this {
+  /** Alias for `setAccessory` */
+  public accessory(accessory: ThumbnailBuilder | ButtonBuilder | string): this {
     return this.setAccessory(accessory);
+  }
+
+  /**
+   * Shorthand to attach a Thumbnail accessory directly from a URL.
+   */
+  public thumbnail(
+    url: string,
+    options?: { description?: string; spoiler?: boolean }
+  ): this {
+    const thumb = new ThumbnailBuilder(url);
+    if (options?.description !== undefined) thumb.description(options.description);
+    if (options?.spoiler !== undefined) thumb.spoiler(options.spoiler);
+    this.accessoryBuilder = thumb;
+    return this;
+  }
+
+  /**
+   * Shorthand to attach a Button accessory to the section.
+   */
+  public button(button: ButtonBuilder): this {
+    this.accessoryBuilder = button.clone();
+    return this;
   }
 
   public clearAccessory(): this {
@@ -67,7 +125,7 @@ export class SectionBuilder extends BaseBuilder<SectionPayload> {
 
   public clone(): this {
     const cloned = new SectionBuilder(deepClone(this.data));
-    cloned.textDisplays = this.textDisplays.map(c => c.clone());
+    cloned.textDisplays = this.textDisplays.map((c) => c.clone());
     if (this.accessoryBuilder) {
       cloned.accessoryBuilder = this.accessoryBuilder.clone();
     }
@@ -75,40 +133,40 @@ export class SectionBuilder extends BaseBuilder<SectionPayload> {
   }
 
   public toJSON(): Readonly<SectionPayload> {
-    if (!this.accessoryBuilder && this.textDisplays.length === 0) {
-      throw new BuilderError(ErrorCode.InvalidConfiguration, "SectionBuilder", "Section must contain text or accessory");
+    if (this.textDisplays.length === 0) {
+      throw new BuilderError(
+        ErrorCode.MissingRequired,
+        "SectionBuilder",
+        "Section must contain at least 1 TextDisplay."
+      );
     }
 
     if (this.textDisplays.length > Limits.Section.MaxTextDisplays) {
-      throw new BuilderError(ErrorCode.ExceedsMaxItems, "SectionBuilder", `Section can contain at most ${Limits.Section.MaxTextDisplays} TextDisplays.`);
+      throw new BuilderError(
+        ErrorCode.ExceedsMaxItems,
+        "SectionBuilder",
+        `Section can contain at most ${Limits.Section.MaxTextDisplays} TextDisplays.`
+      );
     }
 
-    for (const c of this.textDisplays) {
-      const json = c.toJSON();
-      if ((json as any).accessory) {
-        throw new BuilderError(ErrorCode.InvalidConfiguration, "SectionBuilder", "TextDisplay cannot contain accessory");
-      }
-    }
+    const components = this.textDisplays.map((t) => structuredClone(t.toJSON()));
 
-    const components = this.textDisplays.map(t => structuredClone(t.toJSON()));
-
-    const json: any = {
+    const json: SectionPayload = {
       type: ComponentKind.Section,
-      components: components
+      components,
+      ...(this.data.id !== undefined && { id: this.data.id }),
     };
 
-    if (this.data.id !== undefined) {
-      json.id = this.data.id;
-    }
-
     const accessoryRaw = this.accessoryBuilder?.toJSON?.();
-    const accessory = accessoryRaw ? structuredClone(accessoryRaw) : undefined;
-    if (accessory && typeof accessory === "object" && (accessory.type === 11 || accessory.type === 2)) {
-      json.accessory = accessory;
+    if (accessoryRaw) {
+      json.accessory = structuredClone(accessoryRaw);
     }
 
-    console.log("SECTION OUTPUT FINAL:", JSON.stringify(json, null, 2));
+    emitDebug(
+      "SectionBuilder",
+      `Serialized section (${components.length} text block(s), accessory=${json.accessory ? json.accessory.type : "none"})`
+    );
 
-    return json as Readonly<SectionPayload>;
+    return json;
   }
 }

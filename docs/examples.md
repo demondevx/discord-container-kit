@@ -1,63 +1,118 @@
-# Examples
+# Copy-Paste Bot Examples
 
-Here are some copy-paste examples you can drop into your bot to see how the layout system works.
+Drop any of these production-ready examples straight into your `discord.js` v14 bot!
 
-### The /help Command
-A standard, clean help menu with a dropdown and buttons.
+---
 
-```javascript
-import { Routes } from 'discord.js';
-import { 
-  ContainerBuilder, SectionBuilder, TextDisplayBuilder, ActionRowBuilder, 
-  StringSelectBuilder, StringSelectOptionBuilder, ButtonBuilder, ThumbnailBuilder 
-} from 'discord-container-kit';
+## 1. Interactive `/help` Menu (Dropdown + Thumbnail + Buttons)
+
+```ts
+import { Container, Button } from "discord-container-kit";
 
 export async function execute(interaction) {
-  const container = new ContainerBuilder()
-    .add(
-      new SectionBuilder()
-        .add(new TextDisplayBuilder().content("## 📚 Help Menu\nSelect a category below."))
-        .setAccessory(new ThumbnailBuilder("https://discord.com/assets/2c21aeda16de354ba5334551a883b481.png")),
-      new ActionRowBuilder().add(
-        new StringSelectBuilder()
-          .customId("help_menu_select")
-          .placeholder("Choose a category...")
-          .addOptions(
-            new StringSelectOptionBuilder().label("Commands").value("commands")
-          )
-      ),
-      new ActionRowBuilder().add(
-        new ButtonBuilder().secondary("btn_support", "Support Server"),
-        new ButtonBuilder().link("https://github.com/demondevx/discord-container-kit", "GitHub")
-      )
-    );
+  const helpCard = new Container()
+    .accent("blurple")
+    .section(
+      ["## 📚 Help Center", "Choose a command category below to explore features."],
+      interaction.client.user.displayAvatarURL()
+    )
+    .divider()
+    .stringSelect(
+      "help_category",
+      [
+        { label: "Moderation", value: "mod", emoji: "🛡️", description: "Ban, kick, mute & AutoMod" },
+        { label: "Economy", value: "eco", emoji: "🪙", description: "Daily rewards, shop & gambling" },
+        { label: "Music", value: "music", emoji: "🎵", description: "Queues, filters & playlists" },
+      ],
+      { placeholder: "Select a category..." }
+    )
+    .buttons(
+      Button.secondary("help_ping", "Check Latency", "🏓"),
+      Button.link("https://github.com/demondevx/discord-container-kit", "Documentation")
+    )
+    .footer(`Requested by ${interaction.user.username}`);
 
-  await interaction.client.rest.post(Routes.interactionCallback(interaction.id, interaction.token), {
-    body: { type: 4, data: { flags: 32768, components: [container.toJSON()] } }
+  await interaction.reply(helpCard.toReply());
+}
+```
+
+---
+
+## 2. Paginated Leaderboard (`/leaderboard`)
+
+```ts
+import { Container, paginate } from "discord-container-kit";
+
+export async function execute(interaction) {
+  const pages = [
+    new Container()
+      .accent("gold")
+      .heading("🏆 Top Players — Page 1")
+      .lines("1. **Demon** — `24,500 XP`", "2. **Nova** — `19,200 XP`", "3. **Kai** — `17,850 XP`"),
+    new Container()
+      .accent("silver")
+      .heading("🏆 Top Players — Page 2")
+      .lines("4. **Aria** — `14,100 XP`", "5. **Zed** — `12,900 XP`", "6. **Luna** — `11,400 XP`"),
+  ];
+
+  await paginate(interaction, pages, {
+    showJumpButtons: true,
+    time: 90_000,
   });
 }
 ```
 
-### The /bto Layout
-A clean casino or gaming status layout.
+---
 
-```javascript
-import { Routes } from 'discord.js';
-import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ButtonBuilder, ActionRowBuilder } from 'discord-container-kit';
+## 3. Migrating an Existing `EmbedBuilder` to Components V2
+
+```ts
+import { EmbedBuilder } from "discord.js";
+import { Container, Button } from "discord-container-kit";
+
+export async function sendLegacyAsV2(channel) {
+  const legacyEmbed = new EmbedBuilder()
+    .setColor(0x57f287)
+    .setTitle("System Online")
+    .setDescription("All shards connected successfully.")
+    .addFields(
+      { name: "Shards", value: "4 / 4", inline: true },
+      { name: "Memory", value: "118 MB", inline: true }
+    )
+    .setFooter({ text: "Cluster #1" })
+    .setTimestamp();
+
+  const v2Card = Container.fromEmbed(legacyEmbed)
+    .buttons(Button.secondary("shard_details", "Inspect Shards", "🔍"));
+
+  await channel.send(v2Card.toMessage());
+}
+```
+
+---
+
+## 4. Ticket / Bug Report Modal V2 (`/report`)
+
+```ts
+import { Modal } from "discord-container-kit";
 
 export async function execute(interaction) {
-  const container = new ContainerBuilder()
-    .add(
-      new SectionBuilder()
-        .add(new TextDisplayBuilder().content("## 🎲 BTO Status"))
-        .setAccessory(new ButtonBuilder().primary("btn_bto_info", "Info")),
-      new SectionBuilder()
-        .add(new TextDisplayBuilder().content("**Balance:** 500 Coins"))
-        .setAccessory(new ButtonBuilder().secondary("btn_bto_history", "History"))
-    );
+  const modal = new Modal("bug_report_modal", "Report an Issue")
+    .shortInput("title", "Bug Title", { placeholder: "e.g. Rank card not loading" })
+    .paragraphInput("details", "What happened?", {
+      description: "Include the command you ran and any error message.",
+    })
+    .fileUpload("evidence", "Attach Screenshots", {
+      description: "Optional images or logs (max 3)",
+      maxValues: 3,
+      required: false,
+    })
+    .radioGroup("severity", "Impact", [
+      { label: "Minor visual glitch", value: "low", default: true },
+      { label: "Command completely broken", value: "high" },
+    ])
+    .checkbox("allow_dm", "Allow staff to DM me for follow-up", { default: true });
 
-  await interaction.client.rest.post(Routes.interactionCallback(interaction.id, interaction.token), {
-    body: { type: 4, data: { flags: 32768, components: [container.toJSON()] } }
-  });
+  await interaction.showModal(modal.toJSON());
 }
 ```

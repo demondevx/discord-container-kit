@@ -1,19 +1,41 @@
-// Types
+import { scheduleStartupUpdateCheck } from "./config/index.js";
+
+// Kick off a non-blocking, silent-on-offline background version check (skipped automatically in test/CI or if disabled)
+scheduleStartupUpdateCheck();
+
+// Configuration, Logging & Update Checker
+export {
+  PACKAGE_NAME,
+  PACKAGE_VERSION,
+  configure,
+  setDebug,
+  getConfig,
+  resetConfig,
+  checkForUpdates,
+  compareSemver,
+  type ContainerKitConfig,
+  type LogLevel,
+  type LoggerFn,
+  type UpdateCheckResult,
+  type CheckForUpdatesOptions,
+} from "./config/index.js";
+
+// Types & Enums
 export * from "./types/index.js";
 
 // Errors
 export * from "./errors/index.js";
 
-// Validation
+// Validation Limits
 export { Limits } from "./validation/index.js";
 
-// Utilities
-export { parseColor } from "./utilities/color.js";
+// Utilities (Colors, Emojis, V2 Message Payloads, Embed Converter, Pagination)
+export * from "./utilities/index.js";
 
 // Builders
 export * from "./builders/index.js";
 
-// Convenience Aliases
+// Short Convenience Aliases (Every Component!)
 export { ContainerBuilder as Container } from "./builders/index.js";
 export { SectionBuilder as Section } from "./builders/index.js";
 export { ActionRowBuilder as ActionRow } from "./builders/index.js";
@@ -30,4 +52,10 @@ export { UserSelectBuilder as UserSelect } from "./builders/index.js";
 export { RoleSelectBuilder as RoleSelect } from "./builders/index.js";
 export { MentionableSelectBuilder as MentionableSelect } from "./builders/index.js";
 export { ChannelSelectBuilder as ChannelSelect } from "./builders/index.js";
+export { ModalBuilder as Modal } from "./builders/index.js";
+export { LabelBuilder as Label } from "./builders/index.js";
 export { TextInputBuilder as TextInput } from "./builders/index.js";
+export { FileUploadBuilder as FileUpload } from "./builders/index.js";
+export { RadioGroupBuilder as RadioGroup } from "./builders/index.js";
+export { CheckboxGroupBuilder as CheckboxGroup } from "./builders/index.js";
+export { CheckboxBuilder as Checkbox } from "./builders/index.js";

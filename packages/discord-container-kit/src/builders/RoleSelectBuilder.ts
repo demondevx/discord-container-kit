@@ -6,8 +6,18 @@ import { deepClone } from "../internal/clone.js";
  * Builder for Role Select components (Type 6).
  */
 export class RoleSelectBuilder extends AutoSelectBuilder<AutoSelectPayload> {
-  constructor(data?: Partial<AutoSelectPayload>) {
-    super({ type: ComponentKind.RoleSelect, ...data });
+  constructor(data?: Partial<AutoSelectPayload> | string) {
+    if (typeof data === "string") {
+      super({ type: ComponentKind.RoleSelect });
+      this.setCustomId(data);
+    } else {
+      super({ type: ComponentKind.RoleSelect, ...data });
+    }
+  }
+
+  /** Pre-selects specific role snowflake IDs. */
+  public defaultRoles(...roleIds: string[]): this {
+    return this.setDefaultValues(...roleIds.map((id) => ({ id, type: "role" as const })));
   }
 
   public clone(): this {

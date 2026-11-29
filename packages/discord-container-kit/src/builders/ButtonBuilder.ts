@@ -1,16 +1,88 @@
-import { ComponentKind, ButtonVariant, ButtonVariantType, ButtonPayload, PartialEmoji } from "../types/index.js";
+import {
+  ComponentKind,
+  ButtonVariant,
+  ButtonVariantType,
+  ButtonPayload,
+  EmojiResolvable,
+} from "../types/index.js";
 import { BaseBuilder } from "./BaseBuilder.js";
 import { deepClone } from "../internal/clone.js";
 import { assertRequired, assertStringLength, assertUrl, Limits } from "../validation/index.js";
 import { BuilderError, ErrorCode } from "../errors/index.js";
+import { parseEmoji } from "../utilities/emoji.js";
 
 /**
  * Builder for Button components (Type 2).
+ * Supports both static factory shortcuts (`Button.primary(...)`) and fluent chaining (`new Button().primary(...)`).
+ *
+ * @example
+ * ```ts
+ * Button.primary("confirm_btn", "Confirm", "✅")
+ * Button.link("https://discord.com", "Open Discord")
+ * ```
  */
 export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
   constructor(data?: Partial<ButtonPayload>) {
     super({ type: ComponentKind.Button, ...data });
   }
+
+  // --- Static Convenience Factories ---
+
+  public static primary(
+    customId: string,
+    label?: string,
+    emoji?: EmojiResolvable
+  ): ButtonBuilder {
+    const btn = new ButtonBuilder().primary(customId, label);
+    if (emoji !== undefined) btn.emoji(emoji);
+    return btn;
+  }
+
+  public static secondary(
+    customId: string,
+    label?: string,
+    emoji?: EmojiResolvable
+  ): ButtonBuilder {
+    const btn = new ButtonBuilder().secondary(customId, label);
+    if (emoji !== undefined) btn.emoji(emoji);
+    return btn;
+  }
+
+  public static success(
+    customId: string,
+    label?: string,
+    emoji?: EmojiResolvable
+  ): ButtonBuilder {
+    const btn = new ButtonBuilder().success(customId, label);
+    if (emoji !== undefined) btn.emoji(emoji);
+    return btn;
+  }
+
+  public static danger(
+    customId: string,
+    label?: string,
+    emoji?: EmojiResolvable
+  ): ButtonBuilder {
+    const btn = new ButtonBuilder().danger(customId, label);
+    if (emoji !== undefined) btn.emoji(emoji);
+    return btn;
+  }
+
+  public static link(
+    url: string,
+    label?: string,
+    emoji?: EmojiResolvable
+  ): ButtonBuilder {
+    const btn = new ButtonBuilder().link(url, label);
+    if (emoji !== undefined) btn.emoji(emoji);
+    return btn;
+  }
+
+  public static premium(skuId: string): ButtonBuilder {
+    return new ButtonBuilder().premium(skuId);
+  }
+
+  // --- Fluent Setters ---
 
   public setStyle(style: ButtonVariantType): this {
     this.data.style = style;
@@ -31,12 +103,16 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
     return this.setLabel(label);
   }
 
-  public setEmoji(emoji: PartialEmoji): this {
-    this.data.emoji = emoji;
+  /**
+   * Sets the button emoji. Accepts Unicode (`"🔥"`), Discord custom emoji strings (`"<:name:id>"`, `"<a:name:id>"`), or `{ id, name, animated }`.
+   */
+  public setEmoji(emoji: EmojiResolvable): this {
+    this.data.emoji = parseEmoji(emoji, "ButtonBuilder");
     return this;
   }
 
-  public emoji(emoji: PartialEmoji): this {
+  /** Alias for `setEmoji` */
+  public emoji(emoji: EmojiResolvable): this {
     return this.setEmoji(emoji);
   }
 
@@ -51,6 +127,7 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
   }
 
   public setUrl(url: string): this {
+    assertStringLength(url, Limits.Button.MaxUrlLength, "ButtonBuilder", "url");
     assertUrl(url, "ButtonBuilder", "url");
     this.data.url = url;
     return this;
@@ -78,40 +155,45 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
     return this.setDisabled(disabled);
   }
 
-  // --- Convenience Style Helpers ---
+  // --- Instance Convenience Style Helpers ---
 
-  public primary(customId: string, label?: string): this {
+  public primary(customId: string, label?: string, emoji?: EmojiResolvable): this {
     this.setStyle(ButtonVariant.Primary);
     this.setCustomId(customId);
     if (label !== undefined) this.setLabel(label);
+    if (emoji !== undefined) this.setEmoji(emoji);
     return this;
   }
 
-  public secondary(customId: string, label?: string): this {
+  public secondary(customId: string, label?: string, emoji?: EmojiResolvable): this {
     this.setStyle(ButtonVariant.Secondary);
     this.setCustomId(customId);
     if (label !== undefined) this.setLabel(label);
+    if (emoji !== undefined) this.setEmoji(emoji);
     return this;
   }
 
-  public success(customId: string, label?: string): this {
+  public success(customId: string, label?: string, emoji?: EmojiResolvable): this {
     this.setStyle(ButtonVariant.Success);
     this.setCustomId(customId);
     if (label !== undefined) this.setLabel(label);
+    if (emoji !== undefined) this.setEmoji(emoji);
     return this;
   }
 
-  public danger(customId: string, label?: string): this {
+  public danger(customId: string, label?: string, emoji?: EmojiResolvable): this {
     this.setStyle(ButtonVariant.Danger);
     this.setCustomId(customId);
     if (label !== undefined) this.setLabel(label);
+    if (emoji !== undefined) this.setEmoji(emoji);
     return this;
   }
 
-  public link(url: string, label?: string): this {
+  public link(url: string, label?: string, emoji?: EmojiResolvable): this {
     this.setStyle(ButtonVariant.Link);
     this.setUrl(url);
     if (label !== undefined) this.setLabel(label);
+    if (emoji !== undefined) this.setEmoji(emoji);
     return this;
   }
 
@@ -128,39 +210,76 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
   public toJSON(): Readonly<ButtonPayload> {
     assertRequired(this.data.style, "ButtonBuilder", "style");
 
-    // Style-specific validation
     switch (this.data.style) {
       case ButtonVariant.Link:
         assertRequired(this.data.url, "ButtonBuilder", "url (required for Link buttons)");
+        if (this.data.label === undefined && this.data.emoji === undefined) {
+          throw new BuilderError(
+            ErrorCode.MissingRequired,
+            "ButtonBuilder",
+            "Link buttons must have at least a label or an emoji."
+          );
+        }
         if (this.data.custom_id !== undefined) {
-          throw new BuilderError(ErrorCode.InvalidConfiguration, "ButtonBuilder", "Link buttons cannot have a custom_id.");
+          throw new BuilderError(
+            ErrorCode.InvalidConfiguration,
+            "ButtonBuilder",
+            "Link buttons cannot have a custom_id."
+          );
         }
         if (this.data.sku_id !== undefined) {
-          throw new BuilderError(ErrorCode.InvalidConfiguration, "ButtonBuilder", "Link buttons cannot have a sku_id.");
+          throw new BuilderError(
+            ErrorCode.InvalidConfiguration,
+            "ButtonBuilder",
+            "Link buttons cannot have a sku_id."
+          );
         }
         break;
 
       case ButtonVariant.Premium:
         assertRequired(this.data.sku_id, "ButtonBuilder", "sku_id (required for Premium buttons)");
         if (this.data.custom_id !== undefined) {
-          throw new BuilderError(ErrorCode.InvalidConfiguration, "ButtonBuilder", "Premium buttons cannot have a custom_id.");
+          throw new BuilderError(
+            ErrorCode.InvalidConfiguration,
+            "ButtonBuilder",
+            "Premium buttons cannot have a custom_id."
+          );
         }
         if (this.data.url !== undefined) {
-          throw new BuilderError(ErrorCode.InvalidConfiguration, "ButtonBuilder", "Premium buttons cannot have a url.");
+          throw new BuilderError(
+            ErrorCode.InvalidConfiguration,
+            "ButtonBuilder",
+            "Premium buttons cannot have a url."
+          );
         }
         if (this.data.label !== undefined || this.data.emoji !== undefined) {
-          throw new BuilderError(ErrorCode.InvalidConfiguration, "ButtonBuilder", "Premium buttons cannot have a label or emoji.");
+          throw new BuilderError(
+            ErrorCode.InvalidConfiguration,
+            "ButtonBuilder",
+            "Premium buttons cannot have a label or emoji."
+          );
         }
         break;
 
       default:
-        // Primary, Secondary, Success, Danger
-        assertRequired(this.data.custom_id, "ButtonBuilder", "custom_id (required for non-link, non-premium buttons)");
+        assertRequired(
+          this.data.custom_id,
+          "ButtonBuilder",
+          "custom_id (required for non-link, non-premium buttons)"
+        );
         if (this.data.url !== undefined) {
-          throw new BuilderError(ErrorCode.InvalidConfiguration, "ButtonBuilder", "Only Link buttons can have a url.");
+          throw new BuilderError(
+            ErrorCode.InvalidConfiguration,
+            "ButtonBuilder",
+            "Only Link buttons can have a url."
+          );
         }
         if (this.data.sku_id !== undefined) {
-          throw new BuilderError(ErrorCode.InvalidConfiguration, "ButtonBuilder", "Only Premium buttons can have a sku_id.");
+          throw new BuilderError(
+            ErrorCode.InvalidConfiguration,
+            "ButtonBuilder",
+            "Only Premium buttons can have a sku_id."
+          );
         }
         break;
     }

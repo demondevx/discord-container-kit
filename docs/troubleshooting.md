@@ -1,18 +1,39 @@
-# Troubleshooting
+# Troubleshooting & FAQ
 
-If your container isn't rendering or interactions are failing, check these fixes.
+## 1. "Invalid Form Body" or Container Not Rendering
 
-### "Buttons not responding"
-If you click a button and get "This interaction failed", you don't have a listener set up for that button's `custom_id`. Wrap your `interactionCreate` event in a `try/catch` and ensure you are returning `await interaction.reply()` for every button click.
+- **Cause A: Mixing legacy `content` or `embeds` with Components V2.**
+  Once `MessageFlags.IsComponentsV2` (`32768`) is enabled on a message, Discord **forbids** top-level `content: "..."` and `embeds: [...]`. Put all text inside `.text(...)` / `.section(...)` instead — or simply use `card.toReply()` / `card.toMessage()` which builds a clean payload automatically!
+- **Cause B: Exceeding Discord's component limits.**
+  Discord enforces max **10 direct children** per `Container`, max **40 total components** per message, and max **4,000 total characters** across all `TextDisplay` blocks. Tip: use `.lines("Line 1", "Line 2")` instead of multiple `.text()` calls to combine lines into 1 component slot!
+- **Cause C: Outdated `discord.js` (`<= 14.18.x`).**
+  Upgrade to `discord.js@^14.19.0` (`npm i discord.js@latest`) so `interaction.reply(card.toReply())` preserves `MessageFlags.IsComponentsV2`, or use `interaction.client.rest.post(...)` as shown in [quickstart.md](./quickstart.md).
 
-### "Invalid Form Body"
-You are missing a required property on a component. Check the stack trace. The Discord API is extremely strict about limits (like max 5 buttons per row). Our builders catch most of these, but Discord throws this error if you slip past.
+## 2. "This interaction failed" When Clicking Buttons or Dropdowns
 
-### "Accessory errors"
-Discord's backend currently demands that if you use a `SectionBuilder`, it needs an accessory attached. If you see `accessory[BASE_TYPE_REQUIRED]`, use `.setAccessory()` on your section and pass in either a `ButtonBuilder` or a `ThumbnailBuilder`.
+Every interactive `customId` (`Button` or `Select`) must be acknowledged in your `interactionCreate` listener within 3 seconds using `interaction.reply(...)`, `interaction.update(...)`, or `interaction.deferUpdate()`.
 
-### "Why container not rendering"
-If the bot sends a blank message or regular text instead of your UI:
-1. You forgot `flags: 32768` in your payload.
-2. You used `interaction.reply()` which strips out V2 flags. Use `interaction.client.rest.post` directly.
-3. You left a legacy field like `content: "Hello"` inside the `data` object. V2 components strictly forbid regular text outside the container.
+## 3. File Component Shows Broken Attachment
+
+Discord's `File` component (`Type 13`) requires the file to actually be uploaded in the message's `files` array:
+
+```ts
+import { AttachmentBuilder } from "discord.js";
+import { Container } from "discord-container-kit";
+
+const attachment = new AttachmentBuilder(Buffer.from("Hello!"), { name: "notes.txt" });
+
+const card = new Container()
+  .heading("Download Attachment")
+  .file("notes.txt"); // Automatically maps to "attachment://notes.txt"
+
+await interaction.reply(card.toReply({ files: [attachment] }));
+```
+
+## 4. How Do I Turn Debug Logs or Update Warnings On / Off?
+
+- **Debug logs are OFF by default** (`debug: false`).
+  - Turn them ON globally with `setDebug(true)` or `configure({ debug: true })` (or env `DCK_DEBUG=1`).
+  - Inspect a single component inline with `card.debug("MyCard")`.
+- **Startup update check is ON by default** (non-blocking, skipped in tests/CI).
+  - Turn it OFF with `configure({ checkUpdates: false })` at entry, or set env `DCK_NO_UPDATE_CHECK=1`.

@@ -4,22 +4,47 @@ import { deepClone } from "../internal/clone.js";
 
 /**
  * Builder for Separator components (Type 14).
+ * Adds vertical spacing and an optional horizontal divider line inside a Container or Message.
  */
 export class SeparatorBuilder extends BaseBuilder<SeparatorPayload> {
   constructor(data?: Partial<SeparatorPayload>) {
     super({ type: ComponentKind.Separator, ...data });
   }
 
+  /** Creates a small visible divider line. */
+  public static small(divider: boolean = true): SeparatorBuilder {
+    return new SeparatorBuilder({ spacing: SpacingSize.Small, divider });
+  }
+
+  /** Creates a large visible divider line. */
+  public static large(divider: boolean = true): SeparatorBuilder {
+    return new SeparatorBuilder({ spacing: SpacingSize.Large, divider });
+  }
+
+  /** Creates invisible vertical whitespace (`divider: false`). */
+  public static space(size: "small" | "large" = "small"): SeparatorBuilder {
+    return new SeparatorBuilder({
+      spacing: size === "large" ? SpacingSize.Large : SpacingSize.Small,
+      divider: false,
+    });
+  }
+
   /**
-   * Sets the spacing size of the separator.
+   * Sets the spacing size of the separator (`SpacingSize.Small` = 1, `SpacingSize.Large` = 2).
    */
-  public setSpacing(spacing: SpacingSizeType): this {
-    this.data.spacing = spacing;
+  public setSpacing(spacing: SpacingSizeType | "small" | "large"): this {
+    if (spacing === "small") {
+      this.data.spacing = SpacingSize.Small;
+    } else if (spacing === "large") {
+      this.data.spacing = SpacingSize.Large;
+    } else {
+      this.data.spacing = spacing;
+    }
     return this;
   }
 
-  /** Alias for setSpacing */
-  public spacing(spacing: SpacingSizeType): this {
+  /** Alias for `setSpacing` */
+  public spacing(spacing: SpacingSizeType | "small" | "large"): this {
     return this.setSpacing(spacing);
   }
 
@@ -41,12 +66,12 @@ export class SeparatorBuilder extends BaseBuilder<SeparatorPayload> {
     return this;
   }
 
-  /** Alias for setDivider */
-  public divider(divider: boolean): this {
+  /** Alias for `setDivider` */
+  public divider(divider: boolean = true): this {
     return this.setDivider(divider);
   }
 
-  /** Hides the visible divider line */
+  /** Hides the visible divider line (acts as pure vertical spacing). */
   public hidden(): this {
     return this.setDivider(false);
   }

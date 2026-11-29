@@ -1,15 +1,34 @@
-import { ComponentKind, TextInputModeType, TextInputPayload } from "../types/index.js";
+import {
+  ComponentKind,
+  TextInputMode,
+  TextInputModeType,
+  TextInputPayload,
+} from "../types/index.js";
 import { BaseBuilder } from "./BaseBuilder.js";
 import { deepClone } from "../internal/clone.js";
 import { assertRequired, assertStringLength, assertRange, Limits } from "../validation/index.js";
 
 /**
  * Builder for Text Input components (Type 4).
- * Valid ONLY in Modals, not in standard messages.
+ * Valid inside Modals (either wrapped in a V2 `LabelBuilder` or a legacy `ActionRowBuilder`).
  */
 export class TextInputBuilder extends BaseBuilder<TextInputPayload> {
   constructor(data?: Partial<TextInputPayload>) {
     super({ type: ComponentKind.TextInput, ...data });
+  }
+
+  /** Creates a single-line Short text input (`TextInputMode.Short`). */
+  public static short(customId: string, label?: string): TextInputBuilder {
+    const input = new TextInputBuilder().short(customId);
+    if (label !== undefined) input.label(label);
+    return input;
+  }
+
+  /** Creates a multi-line Paragraph text input (`TextInputMode.Paragraph`). */
+  public static paragraph(customId: string, label?: string): TextInputBuilder {
+    const input = new TextInputBuilder().paragraph(customId);
+    if (label !== undefined) input.label(label);
+    return input;
   }
 
   public setCustomId(customId: string): this {
@@ -22,6 +41,9 @@ export class TextInputBuilder extends BaseBuilder<TextInputPayload> {
     return this.setCustomId(customId);
   }
 
+  /**
+   * Sets the label text (used in legacy `ActionRow` modals; omit when wrapping in `LabelBuilder`).
+   */
   public setLabel(label: string): this {
     assertStringLength(label, Limits.TextInput.MaxLabelLength, "TextInputBuilder", "label");
     this.data.label = label;
@@ -30,6 +52,11 @@ export class TextInputBuilder extends BaseBuilder<TextInputPayload> {
 
   public label(label: string): this {
     return this.setLabel(label);
+  }
+
+  public clearLabel(): this {
+    delete this.data.label;
+    return this;
   }
 
   public setStyle(style: TextInputModeType): this {
@@ -41,8 +68,29 @@ export class TextInputBuilder extends BaseBuilder<TextInputPayload> {
     return this.setStyle(style);
   }
 
+  /** Configures this input as Short (single-line). */
+  public short(customId?: string, label?: string): this {
+    this.setStyle(TextInputMode.Short);
+    if (customId !== undefined) this.setCustomId(customId);
+    if (label !== undefined) this.setLabel(label);
+    return this;
+  }
+
+  /** Configures this input as Paragraph (multi-line). */
+  public paragraph(customId?: string, label?: string): this {
+    this.setStyle(TextInputMode.Paragraph);
+    if (customId !== undefined) this.setCustomId(customId);
+    if (label !== undefined) this.setLabel(label);
+    return this;
+  }
+
   public setPlaceholder(placeholder: string): this {
-    assertStringLength(placeholder, Limits.TextInput.MaxPlaceholderLength, "TextInputBuilder", "placeholder");
+    assertStringLength(
+      placeholder,
+      Limits.TextInput.MaxPlaceholderLength,
+      "TextInputBuilder",
+      "placeholder"
+    );
     this.data.placeholder = placeholder;
     return this;
   }
@@ -96,14 +144,13 @@ export class TextInputBuilder extends BaseBuilder<TextInputPayload> {
 
   public toJSON(): Readonly<TextInputPayload> {
     assertRequired(this.data.custom_id, "TextInputBuilder", "custom_id");
-    assertRequired(this.data.label, "TextInputBuilder", "label");
     assertRequired(this.data.style, "TextInputBuilder", "style");
 
     return {
       type: ComponentKind.TextInput,
       custom_id: this.data.custom_id,
-      label: this.data.label,
       style: this.data.style,
+      ...(this.data.label !== undefined && { label: this.data.label }),
       ...(this.data.placeholder !== undefined && { placeholder: this.data.placeholder }),
       ...(this.data.min_length !== undefined && { min_length: this.data.min_length }),
       ...(this.data.max_length !== undefined && { max_length: this.data.max_length }),

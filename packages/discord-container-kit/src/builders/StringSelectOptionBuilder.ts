@@ -1,6 +1,11 @@
-import { PartialEmoji, StringSelectOptionPayload } from "../types/index.js";
+import {
+  EmojiResolvable,
+  StringSelectOptionInput,
+  StringSelectOptionPayload,
+} from "../types/index.js";
 import { deepClone } from "../internal/clone.js";
 import { assertRequired, assertStringLength, Limits } from "../validation/index.js";
+import { parseEmoji } from "../utilities/emoji.js";
 
 /**
  * Builder for an option inside a String Select Menu.
@@ -9,11 +14,15 @@ import { assertRequired, assertStringLength, Limits } from "../validation/index.
 export class StringSelectOptionBuilder {
   private readonly data: Partial<StringSelectOptionPayload>;
 
-  constructor(data?: Partial<StringSelectOptionPayload> | { label: string; value: string }) {
-    if (data && "label" in data && "value" in data && Object.keys(data).length === 2) {
-      this.data = { label: data.label, value: data.value };
+  constructor(data?: Partial<StringSelectOptionPayload> | StringSelectOptionInput) {
+    if (data) {
+      const { emoji, ...rest } = data as StringSelectOptionInput;
+      this.data = {
+        ...rest,
+        ...(emoji !== undefined && { emoji: parseEmoji(emoji, "StringSelectOptionBuilder") }),
+      };
     } else {
-      this.data = { ...data };
+      this.data = {};
     }
   }
 
@@ -38,7 +47,12 @@ export class StringSelectOptionBuilder {
   }
 
   public setDescription(description: string): this {
-    assertStringLength(description, Limits.SelectOption.MaxDescriptionLength, "StringSelectOptionBuilder", "description");
+    assertStringLength(
+      description,
+      Limits.SelectOption.MaxDescriptionLength,
+      "StringSelectOptionBuilder",
+      "description"
+    );
     this.data.description = description;
     return this;
   }
@@ -47,12 +61,12 @@ export class StringSelectOptionBuilder {
     return this.setDescription(description);
   }
 
-  public setEmoji(emoji: PartialEmoji): this {
-    this.data.emoji = emoji;
+  public setEmoji(emoji: EmojiResolvable): this {
+    this.data.emoji = parseEmoji(emoji, "StringSelectOptionBuilder");
     return this;
   }
 
-  public emoji(emoji: PartialEmoji): this {
+  public emoji(emoji: EmojiResolvable): this {
     return this.setEmoji(emoji);
   }
 

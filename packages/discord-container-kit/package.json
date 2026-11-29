@@ -1,7 +1,7 @@
 {
   "name": "discord-container-kit",
-  "version": "1.0.4",
-  "description": "Fluent, type-safe builders for Discord Components V2 - built for discord.js v14",
+  "version": "1.1.0",
+  "description": "Zero-dependency fluent builders, presets, pagination & Embed migrator for Discord Components V2 and Modals V2 (discord.js v14)",
   "author": "Demondev_",
   "license": "MIT",
   "type": "module",
@@ -21,7 +21,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "sideEffects": false,
   "engines": {
@@ -34,10 +36,10 @@
     "build": "tsup",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint src/ tests/ bench/",
+    "lint": "eslint src/ tests/",
     "typecheck": "tsc --noEmit",
     "bench": "vitest bench",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build && npm run test"
   },
   "peerDependencies": {
     "discord.js": "^14.18.0"
@@ -60,22 +62,28 @@
   "overrides": {
     "undici": "^6.27.0"
   },
-  "dependencies": {
-    "discord-api-types": "^0.37.119"
-  },
   "keywords": [
     "discord",
+    "discord.js",
     "discordjs",
+    "discord.js-v14",
+    "components-v2",
+    "discord-components-v2",
     "components",
     "container",
-    "builder",
+    "container-builder",
+    "section-builder",
+    "modals-v2",
+    "embed-builder",
+    "discord-pagination",
     "discord-ui",
-    "v2",
-    "discord-components"
+    "discord-bot",
+    "builder"
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/demondevx/discord-container-kit.git"
+    "url": "git+https://github.com/demondevx/discord-container-kit.git",
+    "directory": "packages/discord-container-kit"
   },
   "homepage": "https://github.com/demondevx/discord-container-kit#readme",
   "bugs": {

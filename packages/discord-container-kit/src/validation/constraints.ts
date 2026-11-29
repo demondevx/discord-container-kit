@@ -1,5 +1,5 @@
 /**
- * Centralized limits mapping 1:1 to the Discord API.
+ * Centralized limits mapping 1:1 to the Discord API specification.
  */
 export const Limits = {
   Message: {
@@ -36,10 +36,35 @@ export const Limits = {
   Common: {
     MaxCustomIdLength: 100,
   },
+  TextDisplay: {
+    MaxContentLength: 4000,
+  },
   TextInput: {
     MaxLabelLength: 45,
     MaxPlaceholderLength: 100,
     MaxContentLength: 4000,
+  },
+  Label: {
+    MaxLabelLength: 45,
+    MaxDescriptionLength: 100,
+  },
+  FileUpload: {
+    MinValues: 0,
+    MaxValues: 10,
+  },
+  RadioGroup: {
+    MinOptions: 2,
+    MaxOptions: 10,
+  },
+  CheckboxGroup: {
+    MinOptions: 1,
+    MaxOptions: 10,
+    MinValues: 0,
+    MaxValues: 10,
+  },
+  Modal: {
+    MaxTitleLength: 45,
+    MaxComponents: 5,
   },
   SelectOption: {
     MaxLabelLength: 100,

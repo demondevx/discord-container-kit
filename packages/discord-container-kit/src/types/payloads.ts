@@ -1,5 +1,5 @@
 import {
-  ComponentKindType,
+  ComponentKind,
   ButtonVariantType,
   SpacingSizeType,
   TextInputModeType,
@@ -13,12 +13,13 @@ export interface PartialEmoji {
   animated?: boolean;
 }
 
+export type EmojiResolvable = string | PartialEmoji;
+
 export interface UnfurledMediaItem {
   url: string;
   proxy_url?: string;
   width?: number;
   height?: number;
-  // Other fields populated by Discord are ignored for builders
 }
 
 export interface SelectDefaultValue {
@@ -30,21 +31,25 @@ export interface SelectDefaultValue {
 // Top-Level / Layout Components
 // ---------------------------------------------------------
 
+export type ContainerChildPayload =
+  | ActionRowPayload
+  | SectionPayload
+  | TextDisplayPayload
+  | MediaGalleryPayload
+  | FilePayload
+  | SeparatorPayload;
+
 export interface ContainerPayload {
   type: typeof ComponentKind.Container;
   components: AnyComponentPayload[];
-  accent_color?: number;
+  accent_color?: number | null;
   spoiler?: boolean;
   id?: number;
 }
 
 export interface ActionRowPayload {
   type: typeof ComponentKind.ActionRow;
-  components: (
-    | ButtonPayload
-    | AnySelectMenuPayload
-    | TextInputPayload
-  )[];
+  components: (ButtonPayload | AnySelectMenuPayload | TextInputPayload)[];
   id?: number;
 }
 
@@ -123,6 +128,14 @@ export interface StringSelectOptionPayload {
   default?: boolean;
 }
 
+export interface StringSelectOptionInput {
+  label: string;
+  value: string;
+  description?: string;
+  emoji?: EmojiResolvable;
+  default?: boolean;
+}
+
 export interface StringSelectPayload {
   type: typeof ComponentKind.StringSelect;
   custom_id: string;
@@ -130,6 +143,7 @@ export interface StringSelectPayload {
   placeholder?: string;
   min_values?: number;
   max_values?: number;
+  required?: boolean;
   disabled?: boolean;
   id?: number;
 }
@@ -144,6 +158,7 @@ export interface AutoSelectPayload {
   placeholder?: string;
   min_values?: number;
   max_values?: number;
+  required?: boolean;
   disabled?: boolean;
   default_values?: SelectDefaultValue[];
   id?: number;
@@ -151,7 +166,7 @@ export interface AutoSelectPayload {
 
 export interface ChannelSelectPayload extends AutoSelectPayload {
   type: typeof ComponentKind.ChannelSelect;
-  channel_types?: number[]; // Intentionally loose, mapped to Discord API
+  channel_types?: number[];
 }
 
 export type AnySelectMenuPayload =
@@ -159,17 +174,155 @@ export type AnySelectMenuPayload =
   | AutoSelectPayload
   | ChannelSelectPayload;
 
+// ---------------------------------------------------------
+// Modal & Form V2 Components
+// ---------------------------------------------------------
+
 export interface TextInputPayload {
   type: typeof ComponentKind.TextInput;
   custom_id: string;
   style: TextInputModeType;
-  label: string;
+  label?: string;
   min_length?: number;
   max_length?: number;
   required?: boolean;
   value?: string;
   placeholder?: string;
   id?: number;
+}
+
+export interface FileUploadPayload {
+  type: typeof ComponentKind.FileUpload;
+  custom_id: string;
+  min_values?: number;
+  max_values?: number;
+  required?: boolean;
+  id?: number;
+}
+
+export interface ChoiceOptionPayload {
+  label: string;
+  value: string;
+  description?: string;
+  default?: boolean;
+}
+
+export interface RadioGroupPayload {
+  type: typeof ComponentKind.RadioGroup;
+  custom_id: string;
+  options: ChoiceOptionPayload[];
+  required?: boolean;
+  id?: number;
+}
+
+export interface CheckboxGroupPayload {
+  type: typeof ComponentKind.CheckboxGroup;
+  custom_id: string;
+  options: ChoiceOptionPayload[];
+  min_values?: number;
+  max_values?: number;
+  required?: boolean;
+  id?: number;
+}
+
+export interface CheckboxPayload {
+  type: typeof ComponentKind.Checkbox;
+  custom_id: string;
+  default?: boolean;
+  id?: number;
+}
+
+export type LabelChildPayload =
+  | TextInputPayload
+  | FileUploadPayload
+  | AnySelectMenuPayload
+  | RadioGroupPayload
+  | CheckboxGroupPayload
+  | CheckboxPayload;
+
+export interface LabelPayload {
+  type: typeof ComponentKind.Label;
+  label: string;
+  description?: string;
+  component: LabelChildPayload;
+  id?: number;
+}
+
+export type ModalComponentPayload = ActionRowPayload | LabelPayload;
+
+export interface ModalPayload {
+  custom_id: string;
+  title: string;
+  components: ModalComponentPayload[];
+}
+
+// ---------------------------------------------------------
+// Message & Reply Helpers + Embed Migration Types
+// ---------------------------------------------------------
+
+export type MessageTopLevelPayload =
+  | ContainerPayload
+  | ActionRowPayload
+  | SectionPayload
+  | TextDisplayPayload
+  | MediaGalleryPayload
+  | FilePayload
+  | SeparatorPayload;
+
+export interface V2MessageOptions {
+  /** Attach files/buffers alongside the Components V2 payload (e.g. for `attachment://` references). */
+  files?: unknown[];
+  /** Pass Discord allowedMentions rules (e.g. `{ parse: [] }`). */
+  allowedMentions?: Record<string, unknown>;
+  /** Suppress desktop/mobile push notifications (`MessageFlags.SuppressNotifications`). */
+  silent?: boolean;
+  /** Additional raw bitfield flags to OR with `MessageFlags.IsComponentsV2`. */
+  flags?: number;
+}
+
+export interface V2ReplyOptions extends V2MessageOptions {
+  /** Make the interaction reply visible only to the invoking user (`MessageFlags.Ephemeral`). */
+  ephemeral?: boolean;
+  /** Pass `withResponse: true` for discord.js v14.19+ interaction replies if desired. */
+  withResponse?: boolean;
+}
+
+export interface V2MessagePayload {
+  flags: number;
+  components: MessageTopLevelPayload[];
+  files?: unknown[];
+  allowedMentions?: Record<string, unknown>;
+  withResponse?: boolean;
+}
+
+export interface EmbedLike {
+  title?: string;
+  description?: string;
+  url?: string;
+  color?: number;
+  timestamp?: string | Date;
+  author?: {
+    name?: string;
+    url?: string;
+    icon_url?: string;
+    iconURL?: string;
+  };
+  thumbnail?: {
+    url?: string;
+  };
+  image?: {
+    url?: string;
+  };
+  footer?: {
+    text?: string;
+    icon_url?: string;
+    iconURL?: string;
+  };
+  fields?: Array<{
+    name: string;
+    value: string;
+    inline?: boolean;
+  }>;
 }
 
 // ---------------------------------------------------------
@@ -187,7 +340,9 @@ export type AnyComponentPayload =
   | SeparatorPayload
   | ButtonPayload
   | AnySelectMenuPayload
-  | TextInputPayload;
-
-// We need an import of the constants here for the typeof references
-import { ComponentKind } from "./enums.js";
+  | TextInputPayload
+  | LabelPayload
+  | FileUploadPayload
+  | RadioGroupPayload
+  | CheckboxGroupPayload
+  | CheckboxPayload;

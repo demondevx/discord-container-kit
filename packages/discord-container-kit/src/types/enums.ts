@@ -1,5 +1,5 @@
 /**
- * Discord Component Types
+ * Discord Component Types (Components V2 + Modals V2)
  */
 export const ComponentKind = {
   ActionRow: 1,
@@ -16,10 +16,16 @@ export const ComponentKind = {
   MediaGallery: 12,
   File: 13,
   Separator: 14,
+  ContentInventoryEntry: 16,
   Container: 17,
+  Label: 18,
+  FileUpload: 19,
+  RadioGroup: 21,
+  CheckboxGroup: 22,
+  Checkbox: 23,
 } as const;
 
-export type ComponentKindType = typeof ComponentKind[keyof typeof ComponentKind];
+export type ComponentKindType = (typeof ComponentKind)[keyof typeof ComponentKind];
 
 /**
  * Discord Button Styles
@@ -33,7 +39,7 @@ export const ButtonVariant = {
   Premium: 6,
 } as const;
 
-export type ButtonVariantType = typeof ButtonVariant[keyof typeof ButtonVariant];
+export type ButtonVariantType = (typeof ButtonVariant)[keyof typeof ButtonVariant];
 
 /**
  * Discord Separator Spacing Sizes
@@ -43,7 +49,7 @@ export const SpacingSize = {
   Large: 2,
 } as const;
 
-export type SpacingSizeType = typeof SpacingSize[keyof typeof SpacingSize];
+export type SpacingSizeType = (typeof SpacingSize)[keyof typeof SpacingSize];
 
 /**
  * Discord Text Input Styles
@@ -53,7 +59,40 @@ export const TextInputMode = {
   Paragraph: 2,
 } as const;
 
-export type TextInputModeType = typeof TextInputMode[keyof typeof TextInputMode];
+export type TextInputModeType = (typeof TextInputMode)[keyof typeof TextInputMode];
+
+/**
+ * Discord Channel Types (for ChannelSelect filtering)
+ */
+export const ChannelKind = {
+  GuildText: 0,
+  DM: 1,
+  GuildVoice: 2,
+  GroupDM: 3,
+  GuildCategory: 4,
+  GuildAnnouncement: 5,
+  AnnouncementThread: 10,
+  PublicThread: 11,
+  PrivateThread: 12,
+  GuildStageVoice: 13,
+  GuildDirectory: 14,
+  GuildForum: 15,
+  GuildMedia: 16,
+} as const;
+
+export type ChannelKindType = (typeof ChannelKind)[keyof typeof ChannelKind];
+
+/**
+ * Discord Message Flags used with Components V2
+ */
+export const V2MessageFlags = {
+  SuppressEmbeds: 4,
+  Ephemeral: 64,
+  SuppressNotifications: 4096,
+  IsComponentsV2: 32768,
+} as const;
+
+export type V2MessageFlagType = (typeof V2MessageFlags)[keyof typeof V2MessageFlags];
 
 /**
  * Discord Select Menu Default Value Types
