@@ -1,5 +1,5 @@
 /**
- * Discord Component Types (Components V2 + Modals V2)
+ * Discord Component Types (Components V2 + Modals V2 + discord.js 14.29.0)
  */
 export const ComponentKind = {
   ActionRow: 1,
@@ -23,6 +23,10 @@ export const ComponentKind = {
   RadioGroup: 21,
   CheckboxGroup: 22,
   Checkbox: 23,
+  Collapsible: 24,
+  OverflowMenu: 25,
+  MenuActionItem: 26,
+  ColorPicker: 28,
 } as const;
 
 export type ComponentKindType = (typeof ComponentKind)[keyof typeof ComponentKind];
@@ -40,6 +44,18 @@ export const ButtonVariant = {
 } as const;
 
 export type ButtonVariantType = (typeof ButtonVariant)[keyof typeof ButtonVariant];
+
+/**
+ * Discord Menu Action Item Styles (used inside OverflowMenu groups)
+ */
+export const MenuActionItemVariant = {
+  Default: 1,
+  Danger: 2,
+  Link: 3,
+} as const;
+
+export type MenuActionItemVariantType =
+  (typeof MenuActionItemVariant)[keyof typeof MenuActionItemVariant];
 
 /**
  * Discord Separator Spacing Sizes

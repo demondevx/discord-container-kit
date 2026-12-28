@@ -42,10 +42,12 @@ await channel.send(card.toMessage());
 A `Container` can hold up to **10 direct child components**:
 - **Text & Headings:** `.heading(text, level)`, `.text(markdown)`, `.lines(...lines)`, `.footer(subtext)`
 - **Separators:** `.divider("small" | "large")`, `.space("small" | "large")`
-- **Sections:** `.section(textOrLines, thumbnailUrlOrButton)`
+- **Sections:** `.section(textOrLines, thumbnailUrlOrButtonOrOverflowMenu)`
+- **Collapsibles & Overflow Menus:** `.collapsible((c) => c.item(...))`, `.overflowMenu(menu)`
 - **Buttons:** `.buttons(Button.primary(...), Button.link(...))` (supports `"🔥"` & `"<a:emoji:id>"`)
 - **All 5 Select Menus:** `.stringSelect(...)`, `.userSelect(...)`, `.roleSelect(...)`, `.mentionableSelect(...)`, `.channelSelect(...)`
 - **Media & Files:** `.image(url)`, `.gallery(...items)`, `.file("report.pdf")`
-- **Presets & Tools:** `Container.success(...)`, `Container.error(...)`, `Container.warn(...)`, `Container.info(...)`, `Container.fromEmbed(embed)`, `paginate(interaction, pages)`, and `Modal` (Modals V2!).
+- **Editing In Place:** `.spliceComponents(...)`, `.components`, `.clearId()`, `.toJSON(false)`
+- **Presets & Tools:** `Container.success(...)`, `Container.error(...)`, `Container.warn(...)`, `Container.info(...)`, `Container.fromEmbed(embed)`, `paginate(interaction, pages)`, and `Modal` (with `fileTypes` & `ColorPicker`!).
 
 See [`docs/guide.md`](./docs/guide.md) and [`docs/components.md`](./docs/components.md) for the complete reference!

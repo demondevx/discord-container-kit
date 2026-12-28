@@ -36,7 +36,7 @@ export function resolveV2Flags(options?: V2ReplyOptions): number {
 
 /**
  * Counts the total number of nested components and total TextDisplay characters
- * across a top-level Components V2 payload array.
+ * across a top-level Components V2 payload array (including Collapsible and OverflowMenu trees).
  */
 export function inspectPayloadMetrics(components: readonly AnyComponentPayload[]): {
   totalComponents: number;
@@ -70,6 +70,20 @@ export function inspectPayloadMetrics(components: readonly AnyComponentPayload[]
           visit(child);
         }
         break;
+      case ComponentKind.Collapsible:
+        for (const item of comp.items) {
+          for (const child of item.components) {
+            visit(child);
+          }
+        }
+        break;
+      case ComponentKind.OverflowMenu:
+        for (const group of comp.groups) {
+          for (const action of group.components) {
+            visit(action);
+          }
+        }
+        break;
       default:
         break;
     }
@@ -84,17 +98,7 @@ export function inspectPayloadMetrics(components: readonly AnyComponentPayload[]
 
 /**
  * Creates a ready-to-send Discord.js / Discord API Components V2 message or reply payload
- * from one or more top-level V2 components (`Container`, `TextDisplay`, `Separator`, `ActionRow`, etc.).
- *
- * Automatically sets `flags: MessageFlags.IsComponentsV2` (`32768`) and validates
- * Discord's message-wide component count (40) and text length (4000) limits.
- *
- * @example
- * ```ts
- * await interaction.reply(
- *   createV2Message([headerContainer, footerRow], { ephemeral: true })
- * );
- * ```
+ * from one or more top-level V2 components (`Container`, `Collapsible`, `TextDisplay`, `Separator`, `ActionRow`, etc.).
  */
 export function createV2Message(
   components: TopLevelResolvable | readonly TopLevelResolvable[],

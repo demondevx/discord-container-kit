@@ -94,11 +94,13 @@ export abstract class AutoSelectBuilder<T extends AutoSelectPayload> extends Bas
     cloned._defaultValues = deepClone(this._defaultValues);
   }
 
-  protected getBasePayload(): Omit<AutoSelectPayload, "type"> {
-    assertRequired(this.data.custom_id, this.constructor.name, "custom_id");
+  protected getBasePayload(validationOverride: boolean = true): Omit<AutoSelectPayload, "type"> {
+    if (validationOverride) {
+      assertRequired(this.data.custom_id, this.constructor.name, "custom_id");
+    }
 
     return {
-      custom_id: this.data.custom_id,
+      custom_id: this.data.custom_id as string,
       ...(this.data.placeholder !== undefined && { placeholder: this.data.placeholder }),
       ...(this.data.min_values !== undefined && { min_values: this.data.min_values }),
       ...(this.data.max_values !== undefined && { max_values: this.data.max_values }),

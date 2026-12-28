@@ -1,7 +1,7 @@
 {
   "name": "discord-container-kit",
-  "version": "1.1.0",
-  "description": "Zero-dependency fluent builders, presets, pagination & Embed migrator for Discord Components V2 and Modals V2 (discord.js v14)",
+  "version": "1.2.0",
+  "description": "Zero-dependency fluent builders, presets, pagination, Embed migrator, Collapsible, OverflowMenu & Modals V2 for Discord Components V2 (discord.js v14.29+)",
   "author": "Demondev_",
   "license": "MIT",
   "type": "module",

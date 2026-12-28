@@ -48,6 +48,12 @@ export class SeparatorBuilder extends BaseBuilder<SeparatorPayload> {
     return this.setSpacing(spacing);
   }
 
+  /** Resets the spacing size back to Discord's default. */
+  public clearSpacing(): this {
+    delete this.data.spacing;
+    return this;
+  }
+
   /** Sets spacing to Small (1) */
   public small(): this {
     return this.setSpacing(SpacingSize.Small);
@@ -80,7 +86,7 @@ export class SeparatorBuilder extends BaseBuilder<SeparatorPayload> {
     return new SeparatorBuilder(deepClone(this.data)) as this;
   }
 
-  public toJSON(): Readonly<SeparatorPayload> {
+  public toJSON(_validationOverride: boolean = true): Readonly<SeparatorPayload> {
     return {
       type: ComponentKind.Separator,
       ...(this.data.spacing !== undefined && { spacing: this.data.spacing }),

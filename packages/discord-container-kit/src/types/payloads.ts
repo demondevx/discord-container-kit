@@ -1,10 +1,14 @@
 import {
   ComponentKind,
   ButtonVariantType,
+  MenuActionItemVariantType,
   SpacingSizeType,
   TextInputModeType,
   SelectDefaultValueKind,
 } from "./enums.js";
+
+/** Helper allowing either variadic arguments (`a, b`) or a single array (`[a, b]`). */
+export type RestOrArray<T> = T[] | [readonly T[]];
 
 // Basic Data Types
 export interface PartialEmoji {
@@ -18,8 +22,14 @@ export type EmojiResolvable = string | PartialEmoji;
 export interface UnfurledMediaItem {
   url: string;
   proxy_url?: string;
-  width?: number;
-  height?: number;
+  width?: number | null;
+  height?: number | null;
+  placeholder?: string | null;
+  placeholder_version?: number | null;
+  content_type?: string | null;
+  loading_state?: number;
+  flags?: number;
+  attachment_id?: string;
 }
 
 export interface SelectDefaultValue {
@@ -31,13 +41,35 @@ export interface SelectDefaultValue {
 // Top-Level / Layout Components
 // ---------------------------------------------------------
 
-export type ContainerChildPayload =
+export type CollapsibleChildPayload =
   | ActionRowPayload
   | SectionPayload
   | TextDisplayPayload
   | MediaGalleryPayload
   | FilePayload
   | SeparatorPayload;
+
+export interface CollapsibleItemPayload {
+  label: string;
+  description?: string;
+  expanded?: boolean;
+  components: CollapsibleChildPayload[];
+}
+
+export interface CollapsiblePayload {
+  type: typeof ComponentKind.Collapsible;
+  items: CollapsibleItemPayload[];
+  id?: number;
+}
+
+export type ContainerChildPayload =
+  | ActionRowPayload
+  | SectionPayload
+  | TextDisplayPayload
+  | MediaGalleryPayload
+  | FilePayload
+  | SeparatorPayload
+  | CollapsiblePayload;
 
 export interface ContainerPayload {
   type: typeof ComponentKind.Container;
@@ -49,14 +81,24 @@ export interface ContainerPayload {
 
 export interface ActionRowPayload {
   type: typeof ComponentKind.ActionRow;
-  components: (ButtonPayload | AnySelectMenuPayload | TextInputPayload)[];
+  components: (
+    | ButtonPayload
+    | AnySelectMenuPayload
+    | TextInputPayload
+    | OverflowMenuPayload
+  )[];
   id?: number;
 }
+
+export type SectionAccessoryPayload =
+  | ThumbnailPayload
+  | ButtonPayload
+  | OverflowMenuPayload;
 
 export interface SectionPayload {
   type: typeof ComponentKind.Section;
   components: TextDisplayPayload[];
-  accessory?: ThumbnailPayload | ButtonPayload;
+  accessory?: SectionAccessoryPayload;
   id?: number;
 }
 
@@ -94,6 +136,10 @@ export interface FilePayload {
   type: typeof ComponentKind.File;
   file: UnfurledMediaItem;
   spoiler?: boolean;
+  /** Read-only filename populated by Discord in API responses. */
+  name?: string;
+  /** Read-only file size in bytes populated by Discord in API responses. */
+  size?: number;
   id?: number;
 }
 
@@ -117,6 +163,29 @@ export interface ButtonPayload {
   url?: string;
   sku_id?: string;
   disabled?: boolean;
+  id?: number;
+}
+
+export interface MenuActionItemPayload {
+  type: typeof ComponentKind.MenuActionItem;
+  style: MenuActionItemVariantType;
+  label?: string;
+  description?: string;
+  emoji?: PartialEmoji;
+  custom_id?: string;
+  url?: string;
+  disabled?: boolean;
+  id?: number;
+}
+
+export interface OverflowMenuGroupPayload {
+  label?: string;
+  components: MenuActionItemPayload[];
+}
+
+export interface OverflowMenuPayload {
+  type: typeof ComponentKind.OverflowMenu;
+  groups: OverflowMenuGroupPayload[];
   id?: number;
 }
 
@@ -197,6 +266,8 @@ export interface FileUploadPayload {
   min_values?: number;
   max_values?: number;
   required?: boolean;
+  /** Allowed file categories ("image", "video", "audio") or dot-prefixed extensions (".pdf", ".png"), max 10. */
+  file_types?: string[];
   id?: number;
 }
 
@@ -232,13 +303,23 @@ export interface CheckboxPayload {
   id?: number;
 }
 
+export interface ColorPickerPayload {
+  type: typeof ComponentKind.ColorPicker;
+  custom_id: string;
+  /** Default 24-bit RGB integer (`0x000000` - `0xFFFFFF`) or `null`. */
+  default?: number | null;
+  required?: boolean;
+  id?: number;
+}
+
 export type LabelChildPayload =
   | TextInputPayload
   | FileUploadPayload
   | AnySelectMenuPayload
   | RadioGroupPayload
   | CheckboxGroupPayload
-  | CheckboxPayload;
+  | CheckboxPayload
+  | ColorPickerPayload;
 
 export interface LabelPayload {
   type: typeof ComponentKind.Label;
@@ -267,7 +348,8 @@ export type MessageTopLevelPayload =
   | TextDisplayPayload
   | MediaGalleryPayload
   | FilePayload
-  | SeparatorPayload;
+  | SeparatorPayload
+  | CollapsiblePayload;
 
 export interface V2MessageOptions {
   /** Attach files/buffers alongside the Components V2 payload (e.g. for `attachment://` references). */
@@ -345,4 +427,8 @@ export type AnyComponentPayload =
   | FileUploadPayload
   | RadioGroupPayload
   | CheckboxGroupPayload
-  | CheckboxPayload;
+  | CheckboxPayload
+  | CollapsiblePayload
+  | OverflowMenuPayload
+  | MenuActionItemPayload
+  | ColorPickerPayload;

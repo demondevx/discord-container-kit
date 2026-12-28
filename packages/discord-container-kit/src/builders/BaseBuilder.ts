@@ -3,10 +3,11 @@ import { BuilderError, ErrorCode } from "../errors/index.js";
 
 /**
  * Base class for all `discord-container-kit` builders.
- * Enforces the internal data structure, optional component `id`, `.debug()`, and `.toJSON()` contract.
+ * Enforces the internal data structure, optional component `id`, `.clearId()`, `.debug()`, and `.toJSON()` contract.
  */
 export abstract class BaseBuilder<PayloadType extends { id?: number }> {
-  protected readonly data: Partial<PayloadType>;
+  /** Underlying component data object (readable for inspection, matching discord.js builders). */
+  public readonly data: Partial<PayloadType>;
 
   constructor(data: Partial<PayloadType> = {}) {
     this.data = { ...data };
@@ -33,16 +34,19 @@ export abstract class BaseBuilder<PayloadType extends { id?: number }> {
   }
 
   /**
+   * Clears any explicitly assigned component `id`, reverting back to Discord's default sequential ID.
+   */
+  public clearId(): this {
+    delete this.data.id;
+    return this;
+  }
+
+  /**
    * Prints a formatted JSON snapshot of this builder to the logger/console for quick debugging
    * without breaking method chaining.
-   *
-   * @example
-   * ```ts
-   * const reply = new Container().text("Hello").debug("Greeting Card").toReply();
-   * ```
    */
   public debug(label?: string): this {
-    const json = this.toJSON();
+    const json = this.toJSON(false);
     const header = label
       ? `${this.constructor.name} (${label})`
       : this.constructor.name;
@@ -52,8 +56,9 @@ export abstract class BaseBuilder<PayloadType extends { id?: number }> {
 
   /**
    * Validates the builder's state and returns the finalized Discord API payload.
+   * Pass `validationOverride = false` to serialize draft/incomplete payloads without throwing.
    */
-  public abstract toJSON(): Readonly<PayloadType>;
+  public abstract toJSON(validationOverride?: boolean): Readonly<PayloadType>;
 
   /**
    * Returns a deep copy of this builder.

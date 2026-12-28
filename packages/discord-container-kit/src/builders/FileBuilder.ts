@@ -1,4 +1,4 @@
-import { ComponentKind, FilePayload } from "../types/index.js";
+import { ComponentKind, FilePayload, UnfurledMediaItem } from "../types/index.js";
 import { BaseBuilder } from "./BaseBuilder.js";
 import { deepClone } from "../internal/clone.js";
 import { assertRequired, assertUrl } from "../validation/index.js";
@@ -21,11 +21,6 @@ function normalizeFileUrl(input: string): string {
 /**
  * Builder for File components (Type 13).
  * Displays an uploaded attachment cleanly inside a Container or V2 Message.
- *
- * @example
- * ```ts
- * new File("invoice.pdf") // Automatically resolves to "attachment://invoice.pdf"
- * ```
  */
 export class FileBuilder extends BaseBuilder<FilePayload> {
   constructor(data?: Partial<FilePayload> | string) {
@@ -38,6 +33,16 @@ export class FileBuilder extends BaseBuilder<FilePayload> {
     }
   }
 
+  /** Read-only filename populated when hydrated from a Discord API response. */
+  public get name(): string | undefined {
+    return this.data.name;
+  }
+
+  /** Read-only file size in bytes populated when hydrated from a Discord API response. */
+  public get size(): number | undefined {
+    return this.data.size;
+  }
+
   /**
    * Sets the file URL or attachment filename.
    * Plain filenames like `"logs.txt"` are automatically prefixed with `"attachment://"`.
@@ -45,7 +50,20 @@ export class FileBuilder extends BaseBuilder<FilePayload> {
   public setFileUrl(url: string): this {
     const normalized = normalizeFileUrl(url);
     assertUrl(normalized, "FileBuilder", "url");
-    this.data.file = { url: normalized };
+    this.data.file = { ...this.data.file, url: normalized };
+    return this;
+  }
+
+  /** Alias matching discord.js `.setURL(...)`. */
+  public setURL(url: string): this {
+    return this.setFileUrl(url);
+  }
+
+  /** Alias matching discord.js `.setFile({ url })`. */
+  public setFile(file: UnfurledMediaItem): this {
+    const normalized = normalizeFileUrl(file.url);
+    assertUrl(normalized, "FileBuilder", "url");
+    this.data.file = { ...deepClone(file), url: normalized };
     return this;
   }
 
@@ -76,13 +94,17 @@ export class FileBuilder extends BaseBuilder<FilePayload> {
     return new FileBuilder(deepClone(this.data)) as this;
   }
 
-  public toJSON(): Readonly<FilePayload> {
-    assertRequired(this.data.file?.url, "FileBuilder", "file.url");
+  public toJSON(validationOverride: boolean = true): Readonly<FilePayload> {
+    if (validationOverride) {
+      assertRequired(this.data.file?.url, "FileBuilder", "file.url");
+    }
 
     return {
       type: ComponentKind.File,
-      file: { url: this.data.file.url },
+      file: this.data.file ? deepClone(this.data.file) : { url: "" },
       ...(this.data.spoiler !== undefined && { spoiler: this.data.spoiler }),
+      ...(this.data.name !== undefined && { name: this.data.name }),
+      ...(this.data.size !== undefined && { size: this.data.size }),
       ...(this.data.id !== undefined && { id: this.data.id }),
     };
   }

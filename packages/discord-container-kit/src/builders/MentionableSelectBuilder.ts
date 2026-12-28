@@ -37,10 +37,10 @@ export class MentionableSelectBuilder extends AutoSelectBuilder<AutoSelectPayloa
     return cloned;
   }
 
-  public toJSON(): Readonly<AutoSelectPayload> {
+  public toJSON(validationOverride: boolean = true): Readonly<AutoSelectPayload> {
     return {
       type: ComponentKind.MentionableSelect,
-      ...this.getBasePayload(),
+      ...this.getBasePayload(validationOverride),
     } as AutoSelectPayload;
   }
 }

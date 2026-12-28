@@ -139,6 +139,31 @@ card
 card.file("transcript.txt"); // Automatically resolves to "attachment://transcript.txt"
 ```
 
+### Expandable Accordion Boxes (`Collapsible` — Type 24)
+```ts
+card.collapsible((c) =>
+  c
+    .item("Server Rules", "1. Be respectful.\n2. No spam.", { expanded: true })
+    .item("How to Level Up", "Chat in any text channel to earn XP.")
+);
+```
+
+### Compact Three-Dot Action Menus (`OverflowMenu` — Types 25 & 26)
+```ts
+import { OverflowMenu } from "discord-container-kit";
+
+const actions = new OverflowMenu().group("Manage", (g) =>
+  g
+    .item("edit_item", "Edit", { emoji: "✏️" })
+    .danger("delete_item", "Delete", { emoji: "🗑️" })
+    .link("https://discord.com", "Help Docs")
+);
+
+// Attach to the right side of a Section OR add as its own row:
+card.section("**Profile Card**", actions);
+card.overflowMenu(actions);
+```
+
 ---
 
 ## 4. Power Tools: Presets, Embed Migration, Pagination & Modals V2
@@ -167,14 +192,18 @@ await paginate(interaction, [page1Container, page2Container, page3Container], {
 });
 ```
 
-### Modals V2 (With File Uploads, Radio Groups & Checkboxes!)
+### Modals V2 (File Type Filters, Color Picker, Radio Groups & Checkboxes!)
 ```ts
 import { Modal } from "discord-container-kit";
 
 const modal = new Modal("apply_form", "Staff Application")
   .shortInput("name", "Preferred Name")
-  .paragraphInput("experience", "Past Moderation Experience")
-  .fileUpload("portfolio", "Screenshots / Proof", { maxValues: 2, required: false })
+  .fileUpload("portfolio", "Screenshots / Proof", {
+    maxValues: 2,
+    required: false,
+    fileTypes: ["image", ".pdf"],
+  })
+  .colorPicker("theme", "Profile Accent Color", { defaultColor: "blurple" })
   .radioGroup("availability", "Weekly Availability", [
     { label: "5-10 hours", value: "part_time" },
     { label: "10+ hours", value: "full_time", default: true },

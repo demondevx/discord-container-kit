@@ -90,20 +90,22 @@ export class RadioGroupBuilder extends BaseBuilder<RadioGroupPayload> {
     return cloned as this;
   }
 
-  public toJSON(): Readonly<RadioGroupPayload> {
-    assertRequired(this.data.custom_id, "RadioGroupBuilder", "custom_id");
-    if (this.options.length < Limits.RadioGroup.MinOptions) {
-      throw new BuilderError(
-        ErrorCode.OutOfRange,
-        "RadioGroupBuilder",
-        `RadioGroup requires at least ${Limits.RadioGroup.MinOptions} options (got ${this.options.length}).`
-      );
+  public toJSON(validationOverride: boolean = true): Readonly<RadioGroupPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.custom_id, "RadioGroupBuilder", "custom_id");
+      if (this.options.length < Limits.RadioGroup.MinOptions) {
+        throw new BuilderError(
+          ErrorCode.OutOfRange,
+          "RadioGroupBuilder",
+          `RadioGroup requires at least ${Limits.RadioGroup.MinOptions} options (got ${this.options.length}).`
+        );
+      }
+      assertMaxItems(this.options, Limits.RadioGroup.MaxOptions, "RadioGroupBuilder", "options");
     }
-    assertMaxItems(this.options, Limits.RadioGroup.MaxOptions, "RadioGroupBuilder", "options");
 
     return {
       type: ComponentKind.RadioGroup,
-      custom_id: this.data.custom_id,
+      custom_id: this.data.custom_id as string,
       options: deepClone(this.options),
       ...(this.data.required !== undefined && { required: this.data.required }),
       ...(this.data.id !== undefined && { id: this.data.id }),

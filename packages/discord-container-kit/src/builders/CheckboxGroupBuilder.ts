@@ -145,23 +145,25 @@ export class CheckboxGroupBuilder extends BaseBuilder<CheckboxGroupPayload> {
     return cloned as this;
   }
 
-  public toJSON(): Readonly<CheckboxGroupPayload> {
-    assertRequired(this.data.custom_id, "CheckboxGroupBuilder", "custom_id");
-    assertRequired(
-      this.options.length > 0 ? true : undefined,
-      "CheckboxGroupBuilder",
-      "options"
-    );
-    assertMaxItems(
-      this.options,
-      Limits.CheckboxGroup.MaxOptions,
-      "CheckboxGroupBuilder",
-      "options"
-    );
+  public toJSON(validationOverride: boolean = true): Readonly<CheckboxGroupPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.custom_id, "CheckboxGroupBuilder", "custom_id");
+      assertRequired(
+        this.options.length > 0 ? true : undefined,
+        "CheckboxGroupBuilder",
+        "options"
+      );
+      assertMaxItems(
+        this.options,
+        Limits.CheckboxGroup.MaxOptions,
+        "CheckboxGroupBuilder",
+        "options"
+      );
+    }
 
     return {
       type: ComponentKind.CheckboxGroup,
-      custom_id: this.data.custom_id,
+      custom_id: this.data.custom_id as string,
       options: deepClone(this.options),
       ...(this.data.min_values !== undefined && { min_values: this.data.min_values }),
       ...(this.data.max_values !== undefined && { max_values: this.data.max_values }),

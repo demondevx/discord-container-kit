@@ -37,10 +37,10 @@ export class ChannelSelectBuilder extends AutoSelectBuilder<ChannelSelectPayload
     return cloned;
   }
 
-  public toJSON(): Readonly<ChannelSelectPayload> {
+  public toJSON(validationOverride: boolean = true): Readonly<ChannelSelectPayload> {
     return {
       type: ComponentKind.ChannelSelect,
-      ...this.getBasePayload(),
+      ...this.getBasePayload(validationOverride),
       ...(this.data.channel_types !== undefined && { channel_types: [...this.data.channel_types] }),
     } as ChannelSelectPayload;
   }

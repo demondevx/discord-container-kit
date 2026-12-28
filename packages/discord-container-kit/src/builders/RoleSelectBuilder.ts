@@ -26,10 +26,10 @@ export class RoleSelectBuilder extends AutoSelectBuilder<AutoSelectPayload> {
     return cloned;
   }
 
-  public toJSON(): Readonly<AutoSelectPayload> {
+  public toJSON(validationOverride: boolean = true): Readonly<AutoSelectPayload> {
     return {
       type: ComponentKind.RoleSelect,
-      ...this.getBasePayload(),
+      ...this.getBasePayload(validationOverride),
     } as AutoSelectPayload;
   }
 }

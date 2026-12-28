@@ -99,14 +99,13 @@ import { Modal } from "discord-container-kit";
 export async function execute(interaction) {
   const modal = new Modal("bug_report_modal", "Report an Issue")
     .shortInput("title", "Bug Title", { placeholder: "e.g. Rank card not loading" })
-    .paragraphInput("details", "What happened?", {
-      description: "Include the command you ran and any error message.",
-    })
     .fileUpload("evidence", "Attach Screenshots", {
-      description: "Optional images or logs (max 3)",
+      description: "Optional images or PDFs (max 3)",
       maxValues: 3,
       required: false,
+      fileTypes: ["image", ".pdf"],
     })
+    .colorPicker("accent_color", "Category Color", { defaultColor: "blurple" })
     .radioGroup("severity", "Impact", [
       { label: "Minor visual glitch", value: "low", default: true },
       { label: "Command completely broken", value: "high" },
@@ -114,5 +113,34 @@ export async function execute(interaction) {
     .checkbox("allow_dm", "Allow staff to DM me for follow-up", { default: true });
 
   await interaction.showModal(modal.toJSON());
+}
+```
+
+---
+
+## 5. Expandable FAQ Card with Overflow Menu (`discord.js 14.29+`)
+
+```ts
+import { Container, OverflowMenu } from "discord-container-kit";
+
+export async function execute(interaction) {
+  const menu = new OverflowMenu().group("Quick Actions", (g) =>
+    g
+      .item("open_ticket", "Open Support Ticket", { emoji: "🎫" })
+      .link("https://github.com/demondevx/discord-container-kit", "Docs", { emoji: "📖" })
+  );
+
+  const faq = new Container()
+    .accent("blurple")
+    .section(["## ❓ Server FAQ", "Expand any question below or use the menu."], menu)
+    .collapsible((c) =>
+      c
+        .item("How do I claim daily rewards?", "Run `/daily` once every 24 hours.", {
+          expanded: true,
+        })
+        .item("How do I report a user?", "Click the three-dot menu above to open a ticket.")
+    );
+
+  await interaction.reply(faq.toReply({ ephemeral: true }));
 }
 ```

@@ -14,12 +14,6 @@ import { parseEmoji } from "../utilities/emoji.js";
 /**
  * Builder for Button components (Type 2).
  * Supports both static factory shortcuts (`Button.primary(...)`) and fluent chaining (`new Button().primary(...)`).
- *
- * @example
- * ```ts
- * Button.primary("confirm_btn", "Confirm", "✅")
- * Button.link("https://discord.com", "Open Discord")
- * ```
  */
 export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
   constructor(data?: Partial<ButtonPayload>) {
@@ -82,7 +76,7 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
     return new ButtonBuilder().premium(skuId);
   }
 
-  // --- Fluent Setters ---
+  // --- Fluent Setters & Clearers ---
 
   public setStyle(style: ButtonVariantType): this {
     this.data.style = style;
@@ -103,6 +97,12 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
     return this.setLabel(label);
   }
 
+  /** Removes the button's text label. */
+  public clearLabel(): this {
+    delete this.data.label;
+    return this;
+  }
+
   /**
    * Sets the button emoji. Accepts Unicode (`"🔥"`), Discord custom emoji strings (`"<:name:id>"`, `"<a:name:id>"`), or `{ id, name, animated }`.
    */
@@ -114,6 +114,12 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
   /** Alias for `setEmoji` */
   public emoji(emoji: EmojiResolvable): this {
     return this.setEmoji(emoji);
+  }
+
+  /** Removes the button's emoji. */
+  public clearEmoji(): this {
+    delete this.data.emoji;
+    return this;
   }
 
   public setCustomId(customId: string): this {
@@ -133,6 +139,11 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
     return this;
   }
 
+  /** Alias matching discord.js `.setURL(...)`. */
+  public setURL(url: string): this {
+    return this.setUrl(url);
+  }
+
   public url(url: string): this {
     return this.setUrl(url);
   }
@@ -142,11 +153,15 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
     return this;
   }
 
+  public setSKUId(skuId: string): this {
+    return this.setSkuId(skuId);
+  }
+
   public skuId(skuId: string): this {
     return this.setSkuId(skuId);
   }
 
-  public setDisabled(disabled: boolean): this {
+  public setDisabled(disabled: boolean = true): this {
     this.data.disabled = disabled;
     return this;
   }
@@ -207,86 +222,88 @@ export class ButtonBuilder extends BaseBuilder<ButtonPayload> {
     return new ButtonBuilder(deepClone(this.data)) as this;
   }
 
-  public toJSON(): Readonly<ButtonPayload> {
-    assertRequired(this.data.style, "ButtonBuilder", "style");
+  public toJSON(validationOverride: boolean = true): Readonly<ButtonPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.style, "ButtonBuilder", "style");
 
-    switch (this.data.style) {
-      case ButtonVariant.Link:
-        assertRequired(this.data.url, "ButtonBuilder", "url (required for Link buttons)");
-        if (this.data.label === undefined && this.data.emoji === undefined) {
-          throw new BuilderError(
-            ErrorCode.MissingRequired,
-            "ButtonBuilder",
-            "Link buttons must have at least a label or an emoji."
-          );
-        }
-        if (this.data.custom_id !== undefined) {
-          throw new BuilderError(
-            ErrorCode.InvalidConfiguration,
-            "ButtonBuilder",
-            "Link buttons cannot have a custom_id."
-          );
-        }
-        if (this.data.sku_id !== undefined) {
-          throw new BuilderError(
-            ErrorCode.InvalidConfiguration,
-            "ButtonBuilder",
-            "Link buttons cannot have a sku_id."
-          );
-        }
-        break;
+      switch (this.data.style) {
+        case ButtonVariant.Link:
+          assertRequired(this.data.url, "ButtonBuilder", "url (required for Link buttons)");
+          if (this.data.label === undefined && this.data.emoji === undefined) {
+            throw new BuilderError(
+              ErrorCode.MissingRequired,
+              "ButtonBuilder",
+              "Link buttons must have at least a label or an emoji."
+            );
+          }
+          if (this.data.custom_id !== undefined) {
+            throw new BuilderError(
+              ErrorCode.InvalidConfiguration,
+              "ButtonBuilder",
+              "Link buttons cannot have a custom_id."
+            );
+          }
+          if (this.data.sku_id !== undefined) {
+            throw new BuilderError(
+              ErrorCode.InvalidConfiguration,
+              "ButtonBuilder",
+              "Link buttons cannot have a sku_id."
+            );
+          }
+          break;
 
-      case ButtonVariant.Premium:
-        assertRequired(this.data.sku_id, "ButtonBuilder", "sku_id (required for Premium buttons)");
-        if (this.data.custom_id !== undefined) {
-          throw new BuilderError(
-            ErrorCode.InvalidConfiguration,
-            "ButtonBuilder",
-            "Premium buttons cannot have a custom_id."
-          );
-        }
-        if (this.data.url !== undefined) {
-          throw new BuilderError(
-            ErrorCode.InvalidConfiguration,
-            "ButtonBuilder",
-            "Premium buttons cannot have a url."
-          );
-        }
-        if (this.data.label !== undefined || this.data.emoji !== undefined) {
-          throw new BuilderError(
-            ErrorCode.InvalidConfiguration,
-            "ButtonBuilder",
-            "Premium buttons cannot have a label or emoji."
-          );
-        }
-        break;
+        case ButtonVariant.Premium:
+          assertRequired(this.data.sku_id, "ButtonBuilder", "sku_id (required for Premium buttons)");
+          if (this.data.custom_id !== undefined) {
+            throw new BuilderError(
+              ErrorCode.InvalidConfiguration,
+              "ButtonBuilder",
+              "Premium buttons cannot have a custom_id."
+            );
+          }
+          if (this.data.url !== undefined) {
+            throw new BuilderError(
+              ErrorCode.InvalidConfiguration,
+              "ButtonBuilder",
+              "Premium buttons cannot have a url."
+            );
+          }
+          if (this.data.label !== undefined || this.data.emoji !== undefined) {
+            throw new BuilderError(
+              ErrorCode.InvalidConfiguration,
+              "ButtonBuilder",
+              "Premium buttons cannot have a label or emoji."
+            );
+          }
+          break;
 
-      default:
-        assertRequired(
-          this.data.custom_id,
-          "ButtonBuilder",
-          "custom_id (required for non-link, non-premium buttons)"
-        );
-        if (this.data.url !== undefined) {
-          throw new BuilderError(
-            ErrorCode.InvalidConfiguration,
+        default:
+          assertRequired(
+            this.data.custom_id,
             "ButtonBuilder",
-            "Only Link buttons can have a url."
+            "custom_id (required for non-link, non-premium buttons)"
           );
-        }
-        if (this.data.sku_id !== undefined) {
-          throw new BuilderError(
-            ErrorCode.InvalidConfiguration,
-            "ButtonBuilder",
-            "Only Premium buttons can have a sku_id."
-          );
-        }
-        break;
+          if (this.data.url !== undefined) {
+            throw new BuilderError(
+              ErrorCode.InvalidConfiguration,
+              "ButtonBuilder",
+              "Only Link buttons can have a url."
+            );
+          }
+          if (this.data.sku_id !== undefined) {
+            throw new BuilderError(
+              ErrorCode.InvalidConfiguration,
+              "ButtonBuilder",
+              "Only Premium buttons can have a sku_id."
+            );
+          }
+          break;
+      }
     }
 
     return {
       type: ComponentKind.Button,
-      style: this.data.style,
+      style: this.data.style as ButtonVariantType,
       ...(this.data.label !== undefined && { label: this.data.label }),
       ...(this.data.emoji !== undefined && { emoji: this.data.emoji }),
       ...(this.data.custom_id !== undefined && { custom_id: this.data.custom_id }),

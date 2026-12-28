@@ -142,14 +142,16 @@ export class TextInputBuilder extends BaseBuilder<TextInputPayload> {
     return new TextInputBuilder(deepClone(this.data)) as this;
   }
 
-  public toJSON(): Readonly<TextInputPayload> {
-    assertRequired(this.data.custom_id, "TextInputBuilder", "custom_id");
-    assertRequired(this.data.style, "TextInputBuilder", "style");
+  public toJSON(validationOverride: boolean = true): Readonly<TextInputPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.custom_id, "TextInputBuilder", "custom_id");
+      assertRequired(this.data.style, "TextInputBuilder", "style");
+    }
 
     return {
       type: ComponentKind.TextInput,
-      custom_id: this.data.custom_id,
-      style: this.data.style,
+      custom_id: this.data.custom_id as string,
+      style: this.data.style as TextInputModeType,
       ...(this.data.label !== undefined && { label: this.data.label }),
       ...(this.data.placeholder !== undefined && { placeholder: this.data.placeholder }),
       ...(this.data.min_length !== undefined && { min_length: this.data.min_length }),

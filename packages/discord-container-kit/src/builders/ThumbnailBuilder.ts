@@ -1,4 +1,4 @@
-import { ComponentKind, ThumbnailPayload } from "../types/index.js";
+import { ComponentKind, ThumbnailPayload, UnfurledMediaItem } from "../types/index.js";
 import { BaseBuilder } from "./BaseBuilder.js";
 import { deepClone } from "../internal/clone.js";
 import { assertRequired, assertStringLength, assertUrl, Limits } from "../validation/index.js";
@@ -22,7 +22,19 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
    */
   public setMediaUrl(url: string): this {
     assertUrl(url, "ThumbnailBuilder", "url");
-    this.data.media = { url };
+    this.data.media = { ...this.data.media, url };
+    return this;
+  }
+
+  /** Alias matching discord.js `.setURL(...)`. */
+  public setURL(url: string): this {
+    return this.setMediaUrl(url);
+  }
+
+  /** Alias matching discord.js `.setMedia({ url })`. */
+  public setMedia(media: UnfurledMediaItem): this {
+    assertUrl(media.url, "ThumbnailBuilder", "url");
+    this.data.media = deepClone(media);
     return this;
   }
 
@@ -50,6 +62,12 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
     return this.setDescription(description);
   }
 
+  /** Removes the description / alt text. */
+  public clearDescription(): this {
+    delete this.data.description;
+    return this;
+  }
+
   /**
    * Sets the spoiler overlay.
    */
@@ -67,12 +85,14 @@ export class ThumbnailBuilder extends BaseBuilder<ThumbnailPayload> {
     return new ThumbnailBuilder(deepClone(this.data)) as this;
   }
 
-  public toJSON(): Readonly<ThumbnailPayload> {
-    assertRequired(this.data.media?.url, "ThumbnailBuilder", "media.url");
+  public toJSON(validationOverride: boolean = true): Readonly<ThumbnailPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.media?.url, "ThumbnailBuilder", "media.url");
+    }
 
     const payload: ThumbnailPayload = {
       type: ComponentKind.Thumbnail,
-      media: { url: this.data.media.url },
+      media: this.data.media ? deepClone(this.data.media) : { url: "" },
       spoiler: this.data.spoiler ?? false,
       ...(this.data.description && this.data.description.length > 0
         ? { description: this.data.description }

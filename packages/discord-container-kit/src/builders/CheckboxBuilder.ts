@@ -44,12 +44,14 @@ export class CheckboxBuilder extends BaseBuilder<CheckboxPayload> {
     return new CheckboxBuilder(deepClone(this.data)) as this;
   }
 
-  public toJSON(): Readonly<CheckboxPayload> {
-    assertRequired(this.data.custom_id, "CheckboxBuilder", "custom_id");
+  public toJSON(validationOverride: boolean = true): Readonly<CheckboxPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.custom_id, "CheckboxBuilder", "custom_id");
+    }
 
     return {
       type: ComponentKind.Checkbox,
-      custom_id: this.data.custom_id,
+      custom_id: this.data.custom_id as string,
       ...(this.data.default !== undefined && { default: this.data.default }),
       ...(this.data.id !== undefined && { id: this.data.id }),
     };

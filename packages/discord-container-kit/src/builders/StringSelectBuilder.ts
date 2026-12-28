@@ -147,14 +147,16 @@ export class StringSelectBuilder extends BaseBuilder<StringSelectPayload> {
     return cloned as this;
   }
 
-  public toJSON(): Readonly<StringSelectPayload> {
-    assertRequired(this.data.custom_id, "StringSelectBuilder", "custom_id");
-    assertRequired(this.options.length > 0 ? true : undefined, "StringSelectBuilder", "options");
-    assertMaxItems(this.options, Limits.StringSelect.MaxOptions, "StringSelectBuilder", "options");
+  public toJSON(validationOverride: boolean = true): Readonly<StringSelectPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.custom_id, "StringSelectBuilder", "custom_id");
+      assertRequired(this.options.length > 0 ? true : undefined, "StringSelectBuilder", "options");
+      assertMaxItems(this.options, Limits.StringSelect.MaxOptions, "StringSelectBuilder", "options");
+    }
 
     return {
       type: ComponentKind.StringSelect,
-      custom_id: this.data.custom_id,
+      custom_id: this.data.custom_id as string,
       options: this.options.map((opt) => opt.toJSON()),
       ...(this.data.placeholder !== undefined && { placeholder: this.data.placeholder }),
       ...(this.data.min_values !== undefined && { min_values: this.data.min_values }),

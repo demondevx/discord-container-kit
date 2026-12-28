@@ -30,6 +30,15 @@ import {
   RadioGroup,
   CheckboxGroup,
   Checkbox,
+  ColorPicker,
+  Collapsible,
+  CollapsibleItem,
+  OverflowMenu,
+  OverflowMenuGroup,
+  MenuActionItem,
+  DefaultMenuActionItemBuilder,
+  DangerMenuActionItemBuilder,
+  LinkMenuActionItemBuilder,
   ContainerPaginator,
   paginate,
   createV2Message,
@@ -41,6 +50,7 @@ import {
   checkForUpdates,
   compareSemver,
   ComponentKind,
+  MenuActionItemVariant,
   ChannelKind,
   V2MessageFlags,
   BuilderError,
@@ -554,4 +564,214 @@ describe("discord.js v14 native interoperability", () => {
     expect(parsedByDjs.components).toHaveLength(4);
   });
 });
+
+describe("discord.js 14.29.0 parity — Collapsible, OverflowMenu, ColorPicker & Editing APIs", () => {
+  it("builds Collapsible accordions inside Containers and round-trips via JSON", () => {
+    const card = new Container()
+      .accent("blurple")
+      .heading("Server FAQ")
+      .collapsible((c) =>
+        c
+          .item("How do I get roles?", "Visit the Channels & Roles tab!", {
+            description: "Role guide",
+            expanded: true,
+          })
+          .item("Support Links", (item) =>
+            item
+              .text("Need help? Click below.")
+              .buttons(Button.link("https://discord.com", "Support"))
+          )
+      );
+
+    const json = card.toJSON();
+    expect(json.components).toHaveLength(2);
+    expect(json.components[1].type).toBe(ComponentKind.Collapsible);
+
+    const collapsibleJson = json.components[1];
+    if (collapsibleJson.type === ComponentKind.Collapsible) {
+      expect(collapsibleJson.items).toHaveLength(2);
+      expect(collapsibleJson.items[0].expanded).toBe(true);
+      expect(collapsibleJson.items[0].description).toBe("Role guide");
+    }
+
+    // Round-trip hydration
+    expect(new ContainerBuilder(json).toJSON()).toEqual(json);
+
+    // Splice & clearDescription on Collapsible / CollapsibleItem
+    const standalone = new Collapsible()
+      .addItems(
+        new CollapsibleItem("A").description("Sub A").clearDescription().text("Body A"),
+        new CollapsibleItem("B").text("Body B")
+      )
+      .spliceItems(0, 1, new CollapsibleItem("Replaced").text("New body"));
+
+    expect(standalone.items).toHaveLength(2);
+    expect(standalone.toJSON().items[0].label).toBe("Replaced");
+    expect(standalone.toJSON().items[0].description).toBeUndefined();
+
+    // Message metrics validate Collapsible top-level & nested components
+    const msg = createV2Message([card]);
+    expect(msg.flags).toBe(V2MessageFlags.IsComponentsV2);
+  });
+
+  it("builds OverflowMenu & MenuActionItems inside Section accessories and ActionRows", () => {
+    const modMenu = new OverflowMenu()
+      .group("Moderation", (g) =>
+        g
+          .item("warn_1", "Warn User", { description: "Send a warning DM", emoji: "⚠️" })
+          .danger("ban_1", "Ban User", { emoji: "🔨" })
+          .link("https://discord.com/terms", "Discord Terms", { emoji: "📜" })
+      )
+      .addGroups(
+        new OverflowMenuGroup("Extra").addComponents([
+          new DefaultMenuActionItemBuilder().customId("info_1").label("Inspect"),
+          new DangerMenuActionItemBuilder().customId("kick_1").label("Kick"),
+          new LinkMenuActionItemBuilder().setURL("https://example.com").label("Logs"),
+        ])
+      );
+
+    expect(modMenu.groups).toHaveLength(2);
+    expect(modMenu.groups[0].components).toHaveLength(3);
+
+    const card = new Container()
+      .section("Member Actions", modMenu)
+      .overflowMenu(modMenu);
+
+    const json = card.toJSON();
+    expect(json.components).toHaveLength(2);
+
+    const sec = json.components[0];
+    if (sec.type === ComponentKind.Section) {
+      expect(sec.accessory?.type).toBe(ComponentKind.OverflowMenu);
+    }
+
+    const row = json.components[1];
+    if (row.type === ComponentKind.ActionRow) {
+      expect(row.components[0].type).toBe(ComponentKind.OverflowMenu);
+    }
+
+    // Round-trip hydration
+    expect(new ContainerBuilder(json).toJSON()).toEqual(json);
+
+    // Mixing OverflowMenu and Button in one ActionRow must throw
+    expect(() =>
+      new ActionRow().addComponents(Button.primary("b", "Btn"), modMenu)
+    ).toThrow(BuilderError);
+
+    // Clearers & splicing on OverflowMenu / MenuActionItem
+    const action = MenuActionItem.default("a1", "Label", "🔥")
+      .description("Desc")
+      .clearDescription()
+      .clearEmoji();
+    expect(action.toJSON().description).toBeUndefined();
+    expect(action.toJSON().emoji).toBeUndefined();
+    expect(action.toJSON().style).toBe(MenuActionItemVariant.Default);
+
+    modMenu.spliceGroups(1, 1);
+    expect(modMenu.groups).toHaveLength(1);
+  });
+
+  it("supports spliceComponents, public getters, clear* methods, callbacks, arrays, raw JSON & toJSON(false)", () => {
+    const container = new Container()
+      .setId(42)
+      .clearId()
+      .addTextDisplayComponents((t) => t.setContent("First"))
+      .addSeparatorComponents((s) => s.large().clearSpacing())
+      .addSectionComponents((s) =>
+        s
+          .addTextDisplayComponents((t) => t.setContent("Original"))
+          .spliceTextDisplayComponents(0, 1, "Replaced")
+          .setThumbnailAccessory((th) =>
+            th.setURL("https://example.com/a.png").description("Alt").clearDescription()
+          )
+      )
+      .addMediaGalleryComponents((g) =>
+        g
+          .addItems([
+            (i) => i.setURL("https://example.com/1.png").description("One").clearDescription(),
+            "https://example.com/2.png",
+          ])
+          .spliceItems(1, 1, "https://example.com/3.png")
+      )
+      .addFileComponents((f) =>
+        f.setFile({ url: "attachment://report.pdf" })
+      )
+      .addActionRowComponents((r) =>
+        r.setComponents([
+          Button.primary("b1", "One", "🔥").clearEmoji(),
+          Button.secondary("b2", "Two"),
+        ])
+      )
+      .addComponents([{ type: ComponentKind.TextDisplay, content: "Raw JSON child" }]);
+
+    expect(container.data.id).toBeUndefined();
+    expect(container.components).toHaveLength(7);
+
+    container.spliceComponents(0, 1, new TextDisplay("Swapped First"));
+    const json = container.toJSON();
+    expect(json.components[0]).toEqual({ type: ComponentKind.TextDisplay, content: "Swapped First" });
+
+    // File name & size preservation from Discord API responses
+    const hydratedFile = new File({
+      file: { url: "attachment://log.txt" },
+      name: "log.txt",
+      size: 2048,
+    });
+    expect(hydratedFile.name).toBe("log.txt");
+    expect(hydratedFile.size).toBe(2048);
+    expect(hydratedFile.toJSON().size).toBe(2048);
+
+    // Draft serialization with validationOverride = false
+    expect(() => new Container().toJSON()).toThrow(BuilderError);
+    expect(new Container().toJSON(false)).toEqual({
+      type: ComponentKind.Container,
+      components: [],
+    });
+    expect(new Button().toJSON(false).type).toBe(ComponentKind.Button);
+    expect(new Modal().toJSON(false).components).toEqual([]);
+  });
+
+  it("supports FileUpload file_types filtering and Modal V2 ColorPicker (Type 28)", () => {
+    const upload = new FileUpload("docs_up")
+      .setFileTypes("image", ".pdf")
+      .addFileTypes(".png");
+    expect(upload.toJSON().file_types).toEqual(["image", ".pdf", ".png"]);
+    upload.clearFileTypes();
+    expect(upload.toJSON().file_types).toBeUndefined();
+
+    // Max 10 file types enforced
+    expect(() =>
+      new FileUpload("too_many").setFileTypes(
+        Array.from({ length: 11 }, (_, i) => `.ext${i}`)
+      )
+    ).toThrow(BuilderError);
+
+    const picker = new ColorPicker("theme_col")
+      .defaultColor("blurple")
+      .required(true);
+    expect(picker.toJSON()).toEqual({
+      type: ComponentKind.ColorPicker,
+      custom_id: "theme_col",
+      default: 0x5865f2,
+      required: true,
+    });
+    picker.clearDefaultColor();
+    expect(picker.toJSON().default).toBeUndefined();
+
+    const modal = new Modal("prefs_modal", "Server Theme")
+      .fileUpload("banner", "Upload Banner", { fileTypes: ["image", ".webp"] })
+      .colorPicker("accent", "Brand Color", {
+        description: "Pick your primary server color",
+        defaultColor: "#10B981",
+      })
+      .addLabelComponents((l) =>
+        l.label("Secondary Color").setColorPickerComponent((cp) => cp.customId("sec_col"))
+      );
+
+    const modalJson = modal.toJSON();
+    expect(modalJson.components).toHaveLength(3);
+    expect(new Modal(modalJson).toJSON()).toEqual(modalJson);
+  });
+});
+
 

@@ -1,5 +1,5 @@
 /**
- * Centralized limits mapping 1:1 to the Discord API specification.
+ * Centralized limits mapping 1:1 to the Discord API specification (up through discord.js 14.29.0).
  */
 export const Limits = {
   Message: {
@@ -11,6 +11,22 @@ export const Limits = {
     MaxChildren: 10,
     MaxDepth: 1, // Cannot nest containers
   },
+  Collapsible: {
+    MinItems: 1,
+    MaxItems: 10,
+    MaxLabelLength: 100,
+    MaxDescriptionLength: 100,
+    MaxChildren: 40,
+  },
+  OverflowMenu: {
+    MinGroups: 1,
+    MaxGroups: 10,
+    MaxGroupLabelLength: 100,
+    MinItemsPerGroup: 1,
+    MaxItemsPerGroup: 10,
+    MaxItemLabelLength: 80,
+    MaxItemDescriptionLength: 100,
+  },
   Section: {
     MaxTextDisplays: 3,
     MaxAccessories: 1,
@@ -18,6 +34,7 @@ export const Limits = {
   ActionRow: {
     MaxButtons: 5,
     MaxSelectMenus: 1,
+    MaxOverflowMenus: 1,
   },
   MediaGallery: {
     MaxItems: 10,
@@ -51,6 +68,7 @@ export const Limits = {
   FileUpload: {
     MinValues: 0,
     MaxValues: 10,
+    MaxFileTypes: 10,
   },
   RadioGroup: {
     MinOptions: 2,

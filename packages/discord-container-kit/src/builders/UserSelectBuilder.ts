@@ -26,10 +26,10 @@ export class UserSelectBuilder extends AutoSelectBuilder<AutoSelectPayload> {
     return cloned;
   }
 
-  public toJSON(): Readonly<AutoSelectPayload> {
+  public toJSON(validationOverride: boolean = true): Readonly<AutoSelectPayload> {
     return {
       type: ComponentKind.UserSelect,
-      ...this.getBasePayload(),
+      ...this.getBasePayload(validationOverride),
     } as AutoSelectPayload;
   }
 }

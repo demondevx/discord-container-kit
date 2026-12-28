@@ -1,10 +1,16 @@
 import {
   AutoSelectPayload,
   ChannelSelectPayload,
+  CheckboxGroupPayload,
+  CheckboxPayload,
+  ColorPickerPayload,
   ComponentKind,
+  FileUploadPayload,
   LabelChildPayload,
   LabelPayload,
+  RadioGroupPayload,
   StringSelectPayload,
+  TextInputPayload,
 } from "../types/index.js";
 import { BaseBuilder } from "./BaseBuilder.js";
 import { deepClone } from "../internal/clone.js";
@@ -20,6 +26,7 @@ import { ChannelSelectBuilder } from "./ChannelSelectBuilder.js";
 import { RadioGroupBuilder } from "./RadioGroupBuilder.js";
 import { CheckboxGroupBuilder } from "./CheckboxGroupBuilder.js";
 import { CheckboxBuilder } from "./CheckboxBuilder.js";
+import { ColorPickerBuilder } from "./ColorPickerBuilder.js";
 
 export type LabelChildBuilder =
   | TextInputBuilder
@@ -31,7 +38,8 @@ export type LabelChildBuilder =
   | ChannelSelectBuilder
   | RadioGroupBuilder
   | CheckboxGroupBuilder
-  | CheckboxBuilder;
+  | CheckboxBuilder
+  | ColorPickerBuilder;
 
 function hydrateLabelChild(raw: LabelChildPayload): LabelChildBuilder {
   switch (raw.type) {
@@ -55,6 +63,8 @@ function hydrateLabelChild(raw: LabelChildPayload): LabelChildBuilder {
       return new CheckboxGroupBuilder(raw);
     case ComponentKind.Checkbox:
       return new CheckboxBuilder(raw);
+    case ComponentKind.ColorPicker:
+      return new ColorPickerBuilder(raw);
     default:
       throw new BuilderError(
         ErrorCode.InvalidNesting,
@@ -66,21 +76,15 @@ function hydrateLabelChild(raw: LabelChildPayload): LabelChildBuilder {
 
 /**
  * Builder for Modal V2 Label components (Type 18).
- * Wraps a form input (`TextInput`, `FileUpload`, `Select`, `RadioGroup`, `CheckboxGroup`, or `Checkbox`)
+ * Wraps a form input (`TextInput`, `FileUpload`, `Select`, `RadioGroup`, `CheckboxGroup`, `Checkbox`, or `ColorPicker`)
  * with a visible label and optional description.
- *
- * @example
- * ```ts
- * const label = new Label("Screenshot", new FileUpload("bug_img"))
- *   .description("Attach up to 3 screenshots showing the issue");
- * ```
  */
 export class LabelBuilder extends BaseBuilder<LabelPayload> {
-  private childBuilder?: LabelChildBuilder;
+  private _childBuilder?: LabelChildBuilder;
 
   constructor(
     dataOrLabel?: Partial<LabelPayload> | string,
-    component?: LabelChildBuilder,
+    component?: LabelChildBuilder | LabelChildPayload,
     description?: string
   ) {
     if (typeof dataOrLabel === "string") {
@@ -91,9 +95,14 @@ export class LabelBuilder extends BaseBuilder<LabelPayload> {
     } else {
       super({ type: ComponentKind.Label, ...dataOrLabel });
       if (dataOrLabel?.component) {
-        this.childBuilder = hydrateLabelChild(dataOrLabel.component);
+        this._childBuilder = hydrateLabelChild(dataOrLabel.component);
       }
     }
+  }
+
+  /** Readonly view of the wrapped input builder inside this Label. */
+  public get childComponent(): LabelChildBuilder | undefined {
+    return this._childBuilder;
   }
 
   public setLabel(label: string): this {
@@ -121,40 +130,117 @@ export class LabelBuilder extends BaseBuilder<LabelPayload> {
     return this.setDescription(description);
   }
 
-  public setComponent(component: LabelChildBuilder): this {
-    const cloned = component.clone();
-    // Discord API forbids `label` on TextInput when nested inside a Label component
-    if (cloned instanceof TextInputBuilder) {
-      cloned.clearLabel();
-    }
-    this.childBuilder = cloned;
+  public clearDescription(): this {
+    delete this.data.description;
     return this;
   }
 
-  public component(component: LabelChildBuilder): this {
+  public setComponent(component: LabelChildBuilder | LabelChildPayload): this {
+    const resolved =
+      "clone" in component && typeof component.clone === "function"
+        ? component.clone()
+        : hydrateLabelChild(component as LabelChildPayload);
+
+    if (resolved instanceof TextInputBuilder) {
+      resolved.clearLabel();
+    }
+    this._childBuilder = resolved;
+    return this;
+  }
+
+  public component(component: LabelChildBuilder | LabelChildPayload): this {
     return this.setComponent(component);
+  }
+
+  // --- discord.js Typed Component Setters ---
+
+  public setTextInputComponent(
+    input: TextInputBuilder | TextInputPayload | ((b: TextInputBuilder) => TextInputBuilder)
+  ): this {
+    return this.setComponent(
+      typeof input === "function" ? input(new TextInputBuilder()) : input
+    );
+  }
+
+  public setFileUploadComponent(
+    input: FileUploadBuilder | FileUploadPayload | ((b: FileUploadBuilder) => FileUploadBuilder)
+  ): this {
+    return this.setComponent(
+      typeof input === "function" ? input(new FileUploadBuilder()) : input
+    );
+  }
+
+  public setColorPickerComponent(
+    input: ColorPickerBuilder | ColorPickerPayload | ((b: ColorPickerBuilder) => ColorPickerBuilder)
+  ): this {
+    return this.setComponent(
+      typeof input === "function" ? input(new ColorPickerBuilder()) : input
+    );
+  }
+
+  public setRadioGroupComponent(
+    input: RadioGroupBuilder | RadioGroupPayload | ((b: RadioGroupBuilder) => RadioGroupBuilder)
+  ): this {
+    return this.setComponent(
+      typeof input === "function" ? input(new RadioGroupBuilder()) : input
+    );
+  }
+
+  public setCheckboxGroupComponent(
+    input:
+      | CheckboxGroupBuilder
+      | CheckboxGroupPayload
+      | ((b: CheckboxGroupBuilder) => CheckboxGroupBuilder)
+  ): this {
+    return this.setComponent(
+      typeof input === "function" ? input(new CheckboxGroupBuilder()) : input
+    );
+  }
+
+  public setCheckboxComponent(
+    input: CheckboxBuilder | CheckboxPayload | ((b: CheckboxBuilder) => CheckboxBuilder)
+  ): this {
+    return this.setComponent(
+      typeof input === "function" ? input(new CheckboxBuilder()) : input
+    );
+  }
+
+  public setStringSelectMenuComponent(
+    input:
+      | StringSelectBuilder
+      | StringSelectPayload
+      | ((b: StringSelectBuilder) => StringSelectBuilder)
+  ): this {
+    return this.setComponent(
+      typeof input === "function" ? input(new StringSelectBuilder()) : input
+    );
   }
 
   public clone(): this {
     const cloned = new LabelBuilder(deepClone(this.data));
-    if (this.childBuilder) {
-      cloned.childBuilder = this.childBuilder.clone();
+    if (this._childBuilder) {
+      cloned._childBuilder = this._childBuilder.clone();
     }
     return cloned as this;
   }
 
-  public toJSON(): Readonly<LabelPayload> {
-    assertRequired(this.data.label, "LabelBuilder", "label");
-    assertRequired(this.childBuilder, "LabelBuilder", "component");
+  public toJSON(validationOverride: boolean = true): Readonly<LabelPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.label, "LabelBuilder", "label");
+      assertRequired(this._childBuilder, "LabelBuilder", "component");
+    }
 
-    const childJson = { ...(this.childBuilder.toJSON() as LabelChildPayload) };
-    if (childJson.type === ComponentKind.TextInput && "label" in childJson) {
+    const childJson = this._childBuilder
+      ? ({ ...(this._childBuilder.toJSON(validationOverride) as LabelChildPayload) } as LabelChildPayload)
+      : (undefined as unknown as LabelChildPayload);
+
+    if (childJson && childJson.type === ComponentKind.TextInput && "label" in childJson) {
       delete childJson.label;
     }
 
     return {
       type: ComponentKind.Label,
-      label: this.data.label,
+      label: this.data.label as string,
       ...(this.data.description !== undefined && { description: this.data.description }),
       component: childJson,
       ...(this.data.id !== undefined && { id: this.data.id }),

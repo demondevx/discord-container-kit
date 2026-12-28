@@ -1,8 +1,10 @@
 import { emitDebug, emitLog } from "../config/index.js";
 import { deepClone } from "../internal/clone.js";
+import { normalizeRestOrArray } from "../internal/normalize.js";
 import {
   ChoiceOptionPayload,
   ComponentKind,
+  LabelPayload,
   ModalComponentPayload,
   ModalPayload,
 } from "../types/index.js";
@@ -12,33 +14,34 @@ import {
   assertStringLength,
   Limits,
 } from "../validation/index.js";
+import { ColorResolvable } from "../utilities/color.js";
 import { ActionRowBuilder } from "./ActionRowBuilder.js";
 import { CheckboxBuilder } from "./CheckboxBuilder.js";
 import { CheckboxGroupBuilder } from "./CheckboxGroupBuilder.js";
+import { ColorPickerBuilder } from "./ColorPickerBuilder.js";
 import { FileUploadBuilder } from "./FileUploadBuilder.js";
 import { LabelBuilder, LabelChildBuilder } from "./LabelBuilder.js";
 import { RadioGroupBuilder } from "./RadioGroupBuilder.js";
 import { TextInputBuilder } from "./TextInputBuilder.js";
 
 export type ModalChildBuilder = LabelBuilder | ActionRowBuilder;
+export type ModalChildResolvable = ModalChildBuilder | ModalComponentPayload;
+
+function resolveModalChild(input: ModalChildResolvable): ModalChildBuilder {
+  if (input instanceof LabelBuilder || input instanceof ActionRowBuilder) {
+    return input.clone();
+  }
+  return input.type === ComponentKind.Label
+    ? new LabelBuilder(input)
+    : new ActionRowBuilder(input);
+}
 
 /**
- * Fluent builder for Discord Modals (supports both new Modals V2 `Label` components and legacy `ActionRow` inputs).
- * Compatible directly with `interaction.showModal(modal)`.
- *
- * @example
- * ```ts
- * const modal = new Modal("bug_modal", "Report a Bug")
- *   .shortInput("bug_title", "Summary", { placeholder: "Brief issue summary" })
- *   .paragraphInput("bug_steps", "Steps to Reproduce", { description: "How can we trigger it?" })
- *   .fileUpload("bug_files", "Screenshots", { maxValues: 3, required: false });
- *
- * await interaction.showModal(modal.toJSON());
- * ```
+ * Fluent builder for Discord Modals (supports Modals V2 `Label` components — including `FileUpload` file_types & `ColorPicker` — and legacy `ActionRow` inputs).
  */
 export class ModalBuilder {
-  private data: { custom_id?: string; title?: string };
-  private components: ModalChildBuilder[] = [];
+  public readonly data: { custom_id?: string; title?: string };
+  private _components: ModalChildBuilder[] = [];
 
   constructor(dataOrCustomId?: Partial<ModalPayload> | string, title?: string) {
     if (typeof dataOrCustomId === "string") {
@@ -51,11 +54,14 @@ export class ModalBuilder {
         title: dataOrCustomId?.title,
       };
       if (dataOrCustomId?.components) {
-        this.components = dataOrCustomId.components.map((c) =>
-          c.type === ComponentKind.Label ? new LabelBuilder(c) : new ActionRowBuilder(c)
-        );
+        this._components = dataOrCustomId.components.map(resolveModalChild);
       }
     }
+  }
+
+  /** Readonly view of child components currently in this Modal. */
+  public get components(): readonly ModalChildBuilder[] {
+    return this._components;
   }
 
   public setCustomId(customId: string): this {
@@ -78,17 +84,51 @@ export class ModalBuilder {
     return this.setTitle(title);
   }
 
-  public addComponents(...components: ModalChildBuilder[]): this {
-    this.components.push(...components.map((c) => c.clone()));
-    assertMaxItems(this.components, Limits.Modal.MaxComponents, "ModalBuilder", "components");
+  public addComponents(
+    ...components: (ModalChildResolvable | readonly ModalChildResolvable[])[]
+  ): this {
+    const flat = normalizeRestOrArray(components);
+    this._components.push(...flat.map(resolveModalChild));
+    assertMaxItems(this._components, Limits.Modal.MaxComponents, "ModalBuilder", "components");
     return this;
   }
 
-  public add(...components: ModalChildBuilder[]): this {
+  public add(
+    ...components: (ModalChildResolvable | readonly ModalChildResolvable[])[]
+  ): this {
     return this.addComponents(...components);
   }
 
-  /** Wraps any Modal V2 input (`TextInput`, `FileUpload`, `Select`, `RadioGroup`, `CheckboxGroup`, `Checkbox`) in a `Label` and adds it. */
+  /** Adds Label components (matching discord.js `ModalBuilder#addLabelComponents(...)`). */
+  public addLabelComponents(
+    ...labels: (
+      | LabelBuilder
+      | LabelPayload
+      | ((builder: LabelBuilder) => LabelBuilder)
+      | readonly (LabelBuilder | LabelPayload | ((builder: LabelBuilder) => LabelBuilder))[]
+    )[]
+  ): this {
+    const resolved = normalizeRestOrArray(labels).map((entry) => {
+      if (typeof entry === "function") return entry(new LabelBuilder());
+      if (entry instanceof LabelBuilder) return entry;
+      return new LabelBuilder(entry);
+    });
+    return this.addComponents(...resolved);
+  }
+
+  /** Removes, replaces, or inserts modal components at a specific index. */
+  public spliceComponents(
+    index: number,
+    deleteCount: number,
+    ...components: (ModalChildResolvable | readonly ModalChildResolvable[])[]
+  ): this {
+    const resolved = normalizeRestOrArray(components).map(resolveModalChild);
+    this._components.splice(index, deleteCount, ...resolved);
+    assertMaxItems(this._components, Limits.Modal.MaxComponents, "ModalBuilder", "components");
+    return this;
+  }
+
+  /** Wraps any Modal V2 input in a `Label` and adds it. */
   public label(
     labelText: string,
     component: LabelChildBuilder,
@@ -141,7 +181,7 @@ export class ModalBuilder {
     return this.label(labelText, input, options?.description);
   }
 
-  /** Shorthand to add a labeled `FileUpload` input (Modal V2). */
+  /** Shorthand to add a labeled `FileUpload` input (Modal V2, with optional `fileTypes` filter). */
   public fileUpload(
     customId: string,
     labelText: string,
@@ -150,12 +190,14 @@ export class ModalBuilder {
       minValues?: number;
       maxValues?: number;
       required?: boolean;
+      fileTypes?: readonly string[];
     }
   ): this {
     const upload = new FileUploadBuilder(customId);
     if (options?.minValues !== undefined) upload.minValues(options.minValues);
     if (options?.maxValues !== undefined) upload.maxValues(options.maxValues);
     if (options?.required !== undefined) upload.required(options.required);
+    if (options?.fileTypes?.length) upload.setFileTypes(options.fileTypes);
     return this.label(labelText, upload, options?.description);
   }
 
@@ -201,13 +243,29 @@ export class ModalBuilder {
     return this.label(labelText, box, options?.description);
   }
 
+  /** Shorthand to add a labeled `ColorPicker` input (Modal V2 — discord.js 14.29.0 preview). */
+  public colorPicker(
+    customId: string,
+    labelText: string,
+    options?: {
+      description?: string;
+      defaultColor?: ColorResolvable | null;
+      required?: boolean;
+    }
+  ): this {
+    const picker = new ColorPickerBuilder(customId);
+    if (options?.defaultColor !== undefined) picker.setDefaultColor(options.defaultColor);
+    if (options?.required !== undefined) picker.setRequired(options.required);
+    return this.label(labelText, picker, options?.description);
+  }
+
   public clear(): this {
-    this.components = [];
+    this._components = [];
     return this;
   }
 
   public debug(label?: string): this {
-    const json = this.toJSON();
+    const json = this.toJSON(false);
     const header = label ? `ModalBuilder (${label})` : "ModalBuilder";
     emitLog("info", `${header}:\n${JSON.stringify(json, null, 2)}`);
     return this;
@@ -215,30 +273,34 @@ export class ModalBuilder {
 
   public clone(): ModalBuilder {
     const cloned = new ModalBuilder(deepClone(this.data));
-    cloned.components = this.components.map((c) => c.clone());
+    cloned._components = this._components.map((c) => c.clone());
     return cloned;
   }
 
-  public toJSON(): Readonly<ModalPayload> {
-    assertRequired(this.data.custom_id, "ModalBuilder", "custom_id");
-    assertRequired(this.data.title, "ModalBuilder", "title");
-    assertRequired(
-      this.components.length > 0 ? true : undefined,
-      "ModalBuilder",
-      "components"
-    );
-    assertMaxItems(this.components, Limits.Modal.MaxComponents, "ModalBuilder", "components");
+  public toJSON(validationOverride: boolean = true): Readonly<ModalPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.custom_id, "ModalBuilder", "custom_id");
+      assertRequired(this.data.title, "ModalBuilder", "title");
+      assertRequired(
+        this._components.length > 0 ? true : undefined,
+        "ModalBuilder",
+        "components"
+      );
+      assertMaxItems(this._components, Limits.Modal.MaxComponents, "ModalBuilder", "components");
+    }
 
-    const components = this.components.map((c) => c.toJSON() as ModalComponentPayload);
+    const components = this._components.map(
+      (c) => c.toJSON(validationOverride) as ModalComponentPayload
+    );
 
     emitDebug(
       "ModalBuilder",
-      `Serialized modal "${this.data.custom_id}" (${components.length} components)`
+      `Serialized modal "${this.data.custom_id ?? ""}" (${components.length} components)`
     );
 
     return {
-      custom_id: this.data.custom_id,
-      title: this.data.title,
+      custom_id: this.data.custom_id as string,
+      title: this.data.title as string,
       components,
     };
   }

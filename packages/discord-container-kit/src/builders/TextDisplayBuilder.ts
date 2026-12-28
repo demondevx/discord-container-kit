@@ -6,11 +6,6 @@ import { assertRequired, assertStringLength, Limits } from "../validation/index.
 /**
  * Builder for Text Display components (Type 10).
  * Supports full Discord Markdown (`#`, `##`, `###`, `-#`, bold, links, mentions, custom emojis).
- *
- * @example
- * ```ts
- * const title = new TextDisplay("## Welcome!");
- * ```
  */
 export class TextDisplayBuilder extends BaseBuilder<TextDisplayPayload> {
   constructor(data?: Partial<TextDisplayPayload> | string) {
@@ -27,10 +22,6 @@ export class TextDisplayBuilder extends BaseBuilder<TextDisplayPayload> {
     return new TextDisplayBuilder(lines.join("\n"));
   }
 
-  /**
-   * Sets the text content of the display.
-   * Supports Discord markdown.
-   */
   public setContent(content: string): this {
     assertStringLength(content, Limits.TextDisplay.MaxContentLength, "TextDisplayBuilder", "content");
     this.data.content = content;
@@ -57,18 +48,20 @@ export class TextDisplayBuilder extends BaseBuilder<TextDisplayPayload> {
     return new TextDisplayBuilder(deepClone(this.data)) as this;
   }
 
-  public toJSON(): Readonly<TextDisplayPayload> {
-    assertRequired(this.data.content, "TextDisplayBuilder", "content");
-    assertStringLength(
-      this.data.content,
-      Limits.TextDisplay.MaxContentLength,
-      "TextDisplayBuilder",
-      "content"
-    );
+  public toJSON(validationOverride: boolean = true): Readonly<TextDisplayPayload> {
+    if (validationOverride) {
+      assertRequired(this.data.content, "TextDisplayBuilder", "content");
+      assertStringLength(
+        this.data.content,
+        Limits.TextDisplay.MaxContentLength,
+        "TextDisplayBuilder",
+        "content"
+      );
+    }
 
     return {
       type: ComponentKind.TextDisplay,
-      content: this.data.content,
+      content: this.data.content ?? "",
       ...(this.data.id !== undefined && { id: this.data.id }),
     };
   }

@@ -85,12 +85,12 @@ Nothing is missing — build any layout directly on `Container` or with standalo
 
 | Category | Components & Shorthands |
 | :--- | :--- |
-| **Layout** | `Container` (`.accent()`, `.spoiler()`), `Section` (`.section()`), `Separator` (`.divider()`, `.space()`), `ActionRow` (`.row()`) |
+| **Layout** | `Container` (`.accent()`, `.spoiler()`, `.spliceComponents()`), `Section` (`.section()`), `Separator` (`.divider()`, `.space()`), `Collapsible` (`.collapsible()`), `ActionRow` (`.row()`) |
 | **Text & Markdown** | `TextDisplay` (`.text()`, `.lines()`, `.heading()`, `.subtext()`, `.footer()`) |
 | **Media & Files** | `MediaGallery` (`.gallery()`, `.image()`), `Thumbnail` (`.section(..., url)`), `File` (`.file("report.pdf")`) |
-| **Buttons** | `Button.primary()`, `.secondary()`, `.success()`, `.danger()`, `.link()`, `.premium()` + string/custom emojis (`"🔥"`, `"<a:party:123>"`) |
+| **Buttons & Menus** | `Button.primary()`, `.secondary()`, `.success()`, `.danger()`, `.link()`, `.premium()`, `OverflowMenu` (`.overflowMenu()`, Section accessory), `MenuActionItem` |
 | **All 5 Select Menus** | `StringSelect` (`.stringSelect()`), `UserSelect` (`.userSelect()`), `RoleSelect` (`.roleSelect()`), `MentionableSelect` (`.mentionableSelect()`), `ChannelSelect` (`.channelSelect()`) |
-| **Modals V2** | `Modal`, `Label` (Type 18), `TextInput` (Type 4), `FileUpload` (Type 19), `RadioGroup` (Type 21), `CheckboxGroup` (Type 22), `Checkbox` (Type 23) |
+| **Modals V2** | `Modal`, `Label` (Type 18), `TextInput` (Type 4), `FileUpload` (Type 19, with `fileTypes`), `RadioGroup` (Type 21), `CheckboxGroup` (Type 22), `Checkbox` (Type 23), `ColorPicker` (Type 28) |
 
 ---
 
@@ -176,14 +176,18 @@ await paginate(interaction, pages, {
 
 ---
 
-### 6. Modals V2 (Labels, File Uploads, Radio Groups & Checkboxes)
+### 6. Modals V2 (File Type Filters, Color Picker, Radio Groups & Checkboxes)
 ```ts
 import { Modal } from "discord-container-kit";
 
 const bugModal = new Modal("bug_report", "Submit a Bug Report")
   .shortInput("summary", "Issue Summary", { placeholder: "Brief description..." })
-  .paragraphInput("steps", "Steps to Reproduce", { description: "What happened before the bug?" })
-  .fileUpload("screenshots", "Screenshots", { maxValues: 3, required: false })
+  .fileUpload("screenshots", "Screenshots", {
+    maxValues: 3,
+    required: false,
+    fileTypes: ["image", ".pdf"],
+  })
+  .colorPicker("tag_color", "Highlight Color", { defaultColor: "blurple" })
   .radioGroup("priority", "Urgency", [
     { label: "Normal", value: "normal", default: true },
     { label: "Critical", value: "critical", description: "Bot is offline or crashing" },
@@ -191,6 +195,31 @@ const bugModal = new Modal("bug_report", "Submit a Bug Report")
   .checkbox("dm_updates", "Receive status updates via DM", { default: true });
 
 await interaction.showModal(bugModal.toJSON());
+```
+
+### 7. Expandable Collapsibles & Overflow Menus (`discord.js 14.29+` Parity)
+```ts
+import { Container, OverflowMenu } from "discord-container-kit";
+
+const actions = new OverflowMenu().group("Moderation", (g) =>
+  g
+    .item("warn", "Warn Member", { emoji: "⚠️" })
+    .danger("ban", "Ban Member", { emoji: "🔨" })
+    .link("https://discord.com/guidelines", "Guidelines")
+);
+
+const card = new Container()
+  .accent("blurple")
+  .section(["## Server FAQ", "Use the menu or expand a section below."], actions)
+  .collapsible((c) =>
+    c
+      .item("How do I get roles?", "Open the Channels & Roles tab at the top of the server.", {
+        expanded: true,
+      })
+      .item("Need Support?", "Open a ticket in #support.")
+  );
+
+await interaction.reply(card.toReply({ ephemeral: true }));
 ```
 
 ---
